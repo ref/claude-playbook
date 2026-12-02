@@ -15,7 +15,6 @@ const INSTALL_TIME_PATHS = [
   'docs/plans',
   'docs/rules',
   '.claude/skills',
-  '.agents/audit-external-prompt.md',
 ];
 
 const INSTALL_TIME_DIRS = ['docs/specs', 'docs/plans', 'docs/rules', '.claude/skills'];

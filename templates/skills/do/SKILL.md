@@ -148,8 +148,7 @@ Only substantial work reaches this step: a plan with phases. Small work was done
 at step 3.
 
 Fill `.agents/worker-brief.md` for each sub-issue. Model and effort come from
-`.agents/routing.md` (a worker is Sonnet 5.5 at medium unless you state a reason in the
-brief). Never drop the brief's **Scope** cap: the smallest change that satisfies the issue,
+`.agents/routing.md` (its worker row, unless you state a reason in the brief). Never drop the brief's **Scope** cap: the smallest change that satisfies the issue,
 no refactors, no tests beyond the behavior changed, no tooling set up to produce evidence,
 no subagents, and stop and report when more seems needed. Start workers in parallel only
 where the plan marks phases independent; serial otherwise, each after the previous PR is
@@ -209,7 +208,7 @@ The launch depends on where this session runs. Check once: `orca status --json`.
 - When the last checklist line is ticked: on the trunk, the feature is in; tell the human
   what to try. With a feature branch, tell the human the feature is ready for their hand
   check, and that `/ship` on the feature branch opens the one PR that takes it to the
-  trunk, with an integration review and the audit ritual before the merge.
+  trunk, with an integration review before the merge.
 
 ## 7. Restart
 

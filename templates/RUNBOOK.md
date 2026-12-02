@@ -13,14 +13,15 @@ not say, that is a bug in this page: file it.
 Four touchpoints, and only four: you answer the manager's planning questions, you say
 "go", you hand-test, you approve and merge.
 
-- **Picking the model** (the table is in `.agents/routing.md`). The model and effort picker
-  sits in the composer next to the send button and remembers your last choice, so the
-  normal state is Sonnet 5.5 at medium; switch to think, then switch back:
-  - TASK (`/do`, `/review`, `/status`, `/playbook-update`, small fixes): Sonnet 5.5,
-    effort medium. The normal state.
-  - DISCUSSION (designing a feature, spec and plan, a hard bug): Opus 5.5, effort high.
-  - SERIOUS THINKING (architecture, `/audit` of a whole feature, a second opinion): Fable
-    5.1, effort high; maximum effort only for an audit.
+- **Picking the model**. The model names and effort levels are in `.agents/routing.md`,
+  the one file that carries them; this page names only its rows. The model and effort
+  picker sits in the composer next to the send button and remembers your last choice, so
+  the normal state is the task row; switch to think, then switch back:
+  - TASK (`/do`, `/review`, `/status`, `/playbook-update`, small fixes): the task row. The
+    normal state.
+  - DISCUSSION (designing a feature, spec and plan, a hard bug): the discussion row.
+  - SERIOUS THINKING (architecture, an audit of a whole feature, a second opinion): the
+    serious-thinking row; maximum effort only for an audit.
   - Effort is how long the model thinks per step: medium is normal; high is slower and
     costs roughly 1.5–2×.
 - **Starting a task**: type `/do <n>` in a new session on the task model: in the desktop
@@ -115,8 +116,6 @@ after you have tried it. Your part:
 - **Trying it**: when the umbrella's checklist is fully ticked, in your own checkout run
   `git switch feature/<topic>` and click through. A bug is a new issue with
   `Refs #<umbrella>`. Switch back to the trunk when done.
-- **Audit** (optional, before releasing): the audit commands arrive in a later milestone of
-  the playbook; until then the integration review is the check.
 - **Releasing it**: in that checkout, on the feature branch, tell an agent `/ship`. It
   merges the trunk in, runs the gate and opens `feature/<topic>` → trunk with
   `Closes #<umbrella>`; the reviewer runs an integration review. Approve and merge it; GitHub
@@ -128,8 +127,8 @@ after you have tried it. Your part:
 ## Routing
 
 Which model does which kind of work, and at what effort, is in `.agents/routing.md`; it is
-the one file to edit when models change. Child workers run on Sonnet 5.5 at medium unless
-the manager states a reason in the brief; subagents are always named explicitly, never
+the one file to edit when models change. Child workers run on its worker row unless the
+manager states a reason in the brief; subagents are always named explicitly, never
 inherited.
 
 ## Dependency cooldowns (supply chain)

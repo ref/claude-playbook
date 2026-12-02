@@ -131,6 +131,8 @@ playbook relies on (observed with Orca 1.4 on the first adopter, 2026-10-20):
   Orca: a new worktree from the PR's branch), never on the trunk: the `review` skill does not
   switch refs, and a reviewer on the wrong commit can only post a blocker.
 
+## 4. The ruleset (per repository)
+
 The order matters, because `pr-gates` triggers on `pull_request_target` and
 `review-verdict` on `issue_comment`: GitHub runs those workflow files, and the scripts they
 call, from the DEFAULT branch. On the adoption PR itself they do not run at all (no red, no
@@ -245,7 +247,7 @@ Create a routine for the repository (in the desktop app or on claude.ai):
   pull request (the `synchronize` event). If the routine UI offers fewer events, the spike
   records which ones; a trigger on open alone is not enough, because every push needs a
   fresh verdict.
-- Model and effort: the reviewer row of `.agents/routing.md` (currently Sonnet 5.5, medium).
+- Model and effort: the reviewer row of `.agents/routing.md`.
 - Prompt, literally: "Run `/review <pr>` as `.agents/skills/review/SKILL.md` describes, for
   the pull request this event names."
 
@@ -336,13 +338,13 @@ In the Claude desktop app:
 - [ ] Local environment for the repository (section 3): the clone, branch selector on the
   trunk, Worktree checked.
 - [ ] Model and effort are picked in the composer next to the send button, and the app
-  remembers the last choice. Keep **Sonnet 5.5, effort medium** as the normal state: it is
-  the task row of `.agents/routing.md` (`/do`, `/review`, `/status`, `/playbook-update`,
-  small fixes). To think, switch to **Fable 5.1, effort high** (architecture, `/audit` of a
-  whole feature, a second opinion; maximum effort only for an audit), and switch back when
-  done. The discussion row (designing a feature, spec and plan, a hard bug) is Opus 5.5 at
-  high. Effort is how long the model thinks per step: medium is normal, high is slower and
-  costs roughly 1.5–2×.
+  remembers the last choice. The model names and effort levels are in `.agents/routing.md`,
+  the one file that carries them. Keep its **task row** as the normal state (`/do`,
+  `/review`, `/status`, `/playbook-update`, small fixes). To think, switch to its
+  **serious-thinking row** (architecture, an audit of a whole feature, a second opinion;
+  maximum effort only for an audit), and switch back when done. Designing a feature, a spec
+  and plan or a hard bug take its **discussion row**. Effort is how long the model thinks
+  per step: medium is normal, high is slower and costs roughly 1.5–2×.
 
 *Later (machine users):* the `agent` and `reviewer` local environments of section 3.
 
