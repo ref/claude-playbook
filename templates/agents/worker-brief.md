@@ -1,17 +1,14 @@
 # Worker brief
 
-The manager fills this template and starts the worker session with it as the first message.
-It is identical for a cloud session, a local worktree session and an Orca worker; only the
-launch differs. The first line is a command pair, taken from `.agents/routing.md`: the worker
-row, unless the manager states a reason for more on the line below it.
-An Orca worker gets model and effort as launch flags instead, so its brief drops that line.
+The manager fills this template and starts an Orca worker with it (`do` step 5). Model and
+effort are launch flags taken from `.agents/routing.md`: the worker row, unless the manager
+states a reason for more on the brief's first line.
 
 ```
-/model <model id> /effort <level>
 <only when raising the worker row: "Raised because: <reason>">
 
 **Repository:** <owner>/<repo>
-**Base branch:** <trunk, or feature/<topic>>
+**Base branch:** <trunk>
 **Issue:** #<n>
 **Spec:** <path under docs/specs/, or "none">
 **Plan:** <path under docs/plans/, or "none">
@@ -21,8 +18,7 @@ pre-review (`/code-review` on your own diff) is done and its findings fixed; the
 sections are filled with real evidence; the wait after the PR (`ship` step 6) ended green
 or needs the human; you have reported.
 **Rules:** read `AGENTS.md` first, then the spec, the plan and the issue (body and
-comments). Follow `.agents/skills/ship/SKILL.md` to open the PR. In a cloud session every
-GitHub call is `gh api` (REST).
+comments). Follow `.agents/skills/ship/SKILL.md` to open the PR.
 **Scope:** the smallest change that satisfies the issue. No refactors. No tests beyond the
 behavior you change. No tooling set up to produce evidence (no browser, no screenshot or
 measurement pipeline). No subagents. If more seems needed, stop and report to the manager

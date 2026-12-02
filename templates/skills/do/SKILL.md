@@ -40,13 +40,12 @@ the model rule says Sonnet for tasks") and continue; the nudge changes nothing e
 The comments are part of the spec: amendments, scope cuts and reversals land there, and a
 later comment supersedes the body. Implement the resolved shape, not the first draft.
 
-Find the trunk and the BASE the work targets:
+Find the trunk, which every branch is cut from and every PR targets:
 
     gh api repos/{owner}/{repo} --jq .default_branch
 
-If the issue carries `Refs #<umbrella>`, read the umbrella too and look for a line
-`Branch: feature/<topic>`. Found: that is the base, unless the issue says it ships to the
-trunk (a schema phase). Otherwise the base is the trunk. Say which base you resolved.
+If the issue carries `Refs #<umbrella>`, read the umbrella too: its checklist and its links
+to the spec and the plan.
 
 ## 3. Stage gate: what does this issue need next?
 
@@ -67,7 +66,7 @@ doing. When every decision has a source, print it and continue.
 
 Three outcomes:
 
-1. **Small and settled** → do it yourself, in this session: branch from the base, test-first
+1. **Small and settled** → do it yourself, in this session: branch from the trunk, test-first
    where it applies, the gate, then `ship`. No child session, no subagent, no plan, no
    spec. Make the smallest change that satisfies the issue.
 2. **Small but unsettled** → ask first, in this session, questions one at a time with the
@@ -113,26 +112,17 @@ before any approach or mockup, and every approach carries its cost.
 - Plan: `docs/plans/YYYY-MM-DD-<topic>.md`, bite-sized tasks grouped into phases, each
   phase sized to one PR, written for an engineer with no context. Say which phases are
   independent of each other.
-- Where the phases land: on the trunk, one by one, by default (`AGENTS.md` "Specs and
-  plans"). Offer a feature branch, as one of the interview's questions, only when the phases
-  are unusable until the last one lands or the project deploys on every push to the trunk;
-  then the feature reaches users whole, after the human has tried it. A schema change is its
-  own trunk-bound phase, additive and backward-compatible, ordered before the phase that
-  uses it.
+- The phases land on the trunk one by one (`AGENTS.md` "Specs and plans"). A phase that
+  users must not see yet lands hidden (not linked, or behind a flag), and the last phase
+  reveals it. A schema change is its own phase, additive and backward-compatible, ordered
+  before the phase that uses it.
 - Commit both in a docs-only PR with `Refs #<issue>`, through a worker or by following the
   `ship` skill yourself for documents only; the human merges it (`checks` skips its heavy
   steps for documents and stays green).
 - File one sub-issue per phase (`gh api -X POST repos/{owner}/{repo}/issues`), each linking
   the spec and carrying `Refs #<issue>`. Edit the seed into the umbrella: a checklist, one
   line per sub-issue in exactly the form `- [ ] #<n> — <title>` (the merge workflow ticks
-  lines by that number), and a comment linking spec and plan. With a feature branch, create
-  it from the trunk's head sha:
-
-      gh api -X POST repos/{owner}/{repo}/git/refs -f ref=refs/heads/feature/<topic> -f sha=<trunk head sha>
-
-  and write `Branch: feature/<topic>` on its own line in the umbrella body; every later
-  `/do <sub-issue>` reads its base from that line. A schema phase's sub-issue says it ships
-  to the trunk.
+  lines by that number), and a comment linking spec and plan.
 
 ### The human brief
 
@@ -154,28 +144,24 @@ no subagents, and stop and report when more seems needed. Start workers in paral
 where the plan marks phases independent; serial otherwise, each after the previous PR is
 open.
 
-Sub-issues whose base is a feature branch are cut from it and their PRs go into it.
+Workers are Orca orchestration workers, each in its own new worktree. Check once that Orca
+answers: `orca status --json` prints `"ok": true`. If it does not, stop and tell the human
+that Orca's orchestration is off (Settings → Experimental → Orchestration): there is no
+other way to start a worker.
 
-The launch depends on where this session runs. Check once: `orca status --json`.
+Create one Run for this issue, then one worker per sub-issue:
 
-- **Orca** (the command answers `"ok": true`): workers are Orca orchestration workers, each
-  in its own new worktree. Create one Run for this issue, then one worker per sub-issue:
+    orca orchestration run-create --objective "#<issue> <title>" --json
+    orca orchestration worker-start --spec '<the filled brief>' --task-title "#<n> <title>" --worktree new-child --name <n>-<short-name> --base-branch origin/<trunk> --agent claude --model <model id> --effort <level> --json
 
-      orca orchestration run-create --objective "#<issue> <title>" --json
-      orca orchestration worker-start --spec '<the filled brief>' --task-title "#<n> <title>" --worktree new-child --name <n>-<short-name> --base-branch origin/<base> --agent claude --model <model id> --effort <level> --json
-
-  The brief goes in as one single-quoted argument, without its `/model` line: `--model` and
-  `--effort` replace it; check `launch.effective` in the receipt. Every `'` inside a
-  single-quoted `--spec` (the brief's, the verdict's) is written `'\''`, or the shell ends
-  the argument there. Orca prepends a preamble
-  that tells the worker how to report: its `worker_done` summary is the brief's one-line
-  report. A `worker-start` that exits non-zero is not relaunched: read its `failedStage`
-  and `residualResources` and follow `orca skills get orchestration` (the version-matched
-  guide; load it before your first orchestration command).
-- **Desktop** (no `orca`, or it does not answer): start a child session with the brief as
-  the first message: target **cloud** by default, a local worktree session as the fallback
-  (for a project the cloud cannot build). The brief's first line sets model and effort,
-  because a cloud session ignores what the app was given.
+The brief goes in as one single-quoted argument; model and effort are the `--model` and
+`--effort` flags, and `launch.effective` in the receipt shows what the worker got. Every
+`'` inside a single-quoted `--spec` (the brief's, the verdict's) is written `'\''`, or the
+shell ends the argument there. Orca prepends a preamble that tells the worker how to
+report: its `worker_done` summary is the brief's one-line report. A `worker-start` that
+exits non-zero is not relaunched: read its `failedStage` and `residualResources` and follow
+`orca skills get orchestration` (the version-matched guide; load it before your first
+orchestration command).
 
 ## 6. Relay
 
@@ -183,7 +169,7 @@ The launch depends on where this session runs. Check once: `orca status --json`.
   three rounds (`AGENTS.md` "After the PR is open"); it reports to you when the PR is
   green or needs the human. Relay a blocker yourself only when the worker gave up on it or
   is gone: read the verdict comment on the PR head and pass its numbered list on.
-- **Orca**: wait on the Run's inbox, not on the terminals:
+- Wait on the Run's inbox, not on the terminals:
 
       orca orchestration check --wait --types "worker_done,escalation,question" --timeout-ms 900000 --json
 
@@ -205,15 +191,12 @@ The launch depends on where this session runs. Check once: `orca status --json`.
 - A blocker you cannot route (the worker is gone, the verdict is missing for a long time)
   goes to the human with what you tried; a missing verdict is run by hand with `/review
   <pr>` in a fresh session.
-- When the last checklist line is ticked: on the trunk, the feature is in; tell the human
-  what to try. With a feature branch, tell the human the feature is ready for their hand
-  check, and that `/ship` on the feature branch opens the one PR that takes it to the
-  trunk, with an integration review before the merge.
+- When the last checklist line is ticked, the feature is in: tell the human what to try.
 
 ## 7. Restart
 
 Lost your context? Resume from the umbrella issue alone: read its checklist, the open PRs
 (`gh api "repos/{owner}/{repo}/pulls?state=open"`), the latest verdict comment on each head,
-and the plan. Spawn only the phases that have no open PR and no merged one. In Orca, also
-list the workers still alive (`orca orchestration worker-list --json`, matched by the task
+and the plan. Spawn only the phases that have no open PR and no merged one. Also list the
+workers still alive (`orca orchestration worker-list --json`, matched by the task
 title `#<n>`) and do not start a second worker on a sub-issue that already has one.

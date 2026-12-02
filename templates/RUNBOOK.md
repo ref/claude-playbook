@@ -14,9 +14,9 @@ Four touchpoints, and only four: you answer the manager's planning questions, yo
 "go", you hand-test, you approve and merge.
 
 - **Picking the model**. The model names and effort levels are in `.agents/routing.md`,
-  the one file that carries them; this page names only its rows. The model and effort
-  picker sits in the composer next to the send button and remembers your last choice, so
-  the normal state is the task row; switch to think, then switch back:
+  the one file that carries them; this page names only its rows. Set both in the session
+  with `/model` and `/effort`. The normal state is the task row; switch to think, then
+  switch back:
   - TASK (`/do`, `/review`, `/status`, `/playbook-update`, small fixes): the task row. The
     normal state.
   - DISCUSSION (designing a feature, spec and plan, a hard bug): the discussion row.
@@ -24,19 +24,17 @@ Four touchpoints, and only four: you answer the manager's planning questions, yo
     serious-thinking row; maximum effort only for an audit.
   - Effort is how long the model thinks per step: medium is normal; high is slower and
     costs roughly 1.5–2×.
-- **Starting a task**: type `/do <n>` in a new session on the task model: in the desktop
-  app, started from this repository's Local environment (the Worktree checkbox on); in
-  Orca, in a new worktree of this repository.
-  That session is the manager: it reads `AGENTS.md` and issue #n including its comments,
+- **Starting a task**: type `/do <n>` in a new session on the task model, in a new Orca
+  worktree of this repository. That session is the manager: it reads `AGENTS.md` and issue #n including its comments,
   decides what the issue needs (a spec and plan first, one question first, or a worker
   right away), and reports back. For substantial work it interviews you, writes the spec and
   the plan, files the sub-issues and gives you a brief of at most 150 words; you reply "go".
   Filing a two-line issue is fine: `/do` grows it when its turn comes.
 - **Hand-testing**: the manager tells you `PR #n ready, test: …`. The PR body's
   `## How to test by hand` has at most five steps. Pull the branch locally, or open the
-  worktree the app offers.
-- **Where are we**: `/status` in any local session answers in the chat: feature branches
-  against their umbrellas, PRs by stage with their verdicts, open issues.
+  PR's worktree in Orca.
+- **Where are we**: `/status` in any local session answers in the chat: umbrellas with
+  their checklists, PRs by stage with their verdicts, open issues.
 - **Keeping the playbook current**: `/playbook-update` syncs this repository against the
   playbook (it says "up to date" in seconds when nothing moved); `/playbook-compact`, run
   occasionally, shrinks the accumulated memory files without losing rules. Both show their
@@ -53,11 +51,8 @@ Four touchpoints, and only four: you answer the manager's planning questions, yo
 
 ## Approving and merging
 
-- Your approving review on GitHub IS the merge decision where the ruleset requires one
-  approval (it can only if the PR's author is not your own login; SETUP section 4 says when).
-  Where it does not, the merge click is the decision, and agents still never approve or
-  merge: that is a rule in `AGENTS.md`, not something GitHub enforces. Merge is squash only,
-  by your button or auto-merge.
+- Your merge click IS the merge decision. Agents never approve and never merge: that is a
+  rule in `AGENTS.md`. Merge is squash only, by your button or auto-merge.
 - Three checks must be green: `checks`, `pr-gates`, `review-verdict`. The branch does not
   have to be up to date with the base: merge green PRs in a row, no "Update branch" click.
   Auto-merge ("Allow auto-merge" in the repository settings) is your optional click on a
@@ -69,17 +64,15 @@ Four touchpoints, and only four: you answer the manager's planning questions, yo
   - `approve for <sha>`: the executing reviewer approved exactly this head.
   - `approve carried from <sha>`: the head differs from the approved one but its patch
     against the base is identical (an "Update branch" or a rebase), so the earlier approve
-    stands. Re-approve on GitHub after the update; you do not need to re-test.
+    stands; you do not need to re-test.
   - `blocker for <sha>`: the reviewer found something; the author is fixing it.
   - `no verdict for <sha>; waiting for the reviewer` (yellow, pending): the reviewer has
     not posted for this head yet; it starts by itself and usually takes a few minutes.
     Still yellow long after that: see the next section.
 - The reviewer's comment opens with `Reviewed-by: claude/<model>, head <sha>`; read its body
   for the `## Not executed` list: whatever the reviewer could not run is yours to weigh.
-- A feature PR adds one rule: never merge it before you have tried the feature branch
-  yourself.
 - Never merge without green checks on the latest commit. The ruleset enforces it on the
-  trunk; into a feature branch (no ruleset there) this ritual is the only guard.
+  trunk.
 
 ## When a verdict never lands
 
@@ -94,35 +87,16 @@ green routine run does not prove a verdict was written):
    new worktree from the PR's branch; never on the trunk). It posts the verdict as a comment (under
    your own login, which must then be in `REVIEWER_LOGINS`); the status re-evaluates on its
    own.
-3. If it keeps failing, look at the routine's run history in the app.
+3. If it keeps failing, look at the routine's run history on claude.ai.
 
-## Features that take several PRs (feature branches — opt-in)
+## Features that take several PRs
 
-By default the phases of a multi-PR feature land on the trunk one by one. Choose a feature
-branch when the pieces are useless until the last one lands, or when the trunk deploys on
-every push: then the feature grows on `feature/<topic>` and reaches the trunk in ONE PR
-after you have tried it. Your part:
-
-- **Starting one**: file the issue and `/do <n>`. The manager offers the feature branch
-  when it applies; on your yes it creates `feature/<topic>` and writes
-  `Branch: feature/<topic>` into the umbrella. Every sub-issue's PR goes into the feature
-  branch; you approve and merge those like any other. Nothing deploys. The sub-issue closes
-  and its umbrella line ticks itself on merge.
-- **Working on something else meanwhile**: nothing to do. A fix is a normal issue and a
-  normal PR into the trunk; the feature branch takes the trunk by merge at the next
-  sub-task and before the feature PR.
-- **Pausing**: stop starting its sub-issues. The branch waits; the longer the pause, the
-  more the next trunk merge has to resolve.
-- **Trying it**: when the umbrella's checklist is fully ticked, in your own checkout run
-  `git switch feature/<topic>` and click through. A bug is a new issue with
-  `Refs #<umbrella>`. Switch back to the trunk when done.
-- **Releasing it**: in that checkout, on the feature branch, tell an agent `/ship`. It
-  merges the trunk in, runs the gate and opens `feature/<topic>` → trunk with
-  `Closes #<umbrella>`; the reviewer runs an integration review. Approve and merge it; GitHub
-  deletes the branch.
-- **Schema changes never ride the feature branch**: the plan puts each in its own small
-  trunk PR. `ship` refuses a schema diff aimed at a feature branch; that is the rule
-  working.
+The phases of a multi-PR feature land on the trunk one by one. Each is a normal PR that you
+test and merge, and its line in the umbrella issue's checklist ticks itself on merge. A
+phase that users must not see yet lands hidden (not linked, or behind a flag), and the last
+phase reveals it. A schema change is its own small PR, additive and backward-compatible,
+merged before the phase that uses it. Pausing a feature means not starting its next
+sub-issue.
 
 ## Routing
 
@@ -172,8 +146,8 @@ can do the other's job:
 - **review-verdict runs only when a verdict comment lands**, never on a push. A head the
   reviewer has not posted for shows the status as "Expected" and cannot be merged; that is
   the lock, not a stuck run.
-- **Feature merge** runs after a merge, not before: it closes the sub-issues a PR into a
-  feature branch names and ticks their umbrella lines. It is never a required check.
+- **Feature merge** runs after a merge, not before: it ticks the umbrella line of every
+  sub-issue the merged PR closes. It is never a required check.
 - **A doc-only PR runs `checks` in about a minute, on purpose.** The job always starts on
   a PR, so the required check always reports; its first step lists the changed files and,
   when every one is under `docs/`, a `.md` file or under `.claude/`, skips everything but
@@ -289,9 +263,8 @@ Actions → **Release** → Run workflow on the trunk (leave `version` empty), o
 - `SKIP_PUSH_GATE=1 git push …`: skip the local static gate.
 - Changing a protected path (workflows, `.githooks`, `.agents`, `AGENTS.md`, `CLAUDE.md`,
   `.claude/settings.json`) is a PR you open yourself, or review with particular care when an
-  agent opens it: with one identity GitHub cannot refuse the agent's pushes to them, so the
-  protection is the rule in `AGENTS.md`, `CODEOWNERS`, the reviewer's gate-integrity check
-  and the `## Gates changed` section `pr-gates` demands.
+  agent opens it. The protection is the rule in `AGENTS.md`, `CODEOWNERS`, the reviewer's
+  gate-integrity check and the `## Gates changed` section `pr-gates` demands.
 
 ## When something looks broken
 
@@ -309,10 +282,7 @@ Actions → **Release** → Run workflow on the trunk (leave `version` empty), o
 | `review-verdict` says `repository variable REVIEWER_LOGINS is not set` | Set the repository variable `REVIEWER_LOGINS` (see "Branch protection") |
 | A merged sub-PR left its issue open or its umbrella line unticked | Open the Feature merge run on that PR: the body had no `Closes #N`, or the umbrella line is not in the `- [ ] #N` form. Fix the line by hand this once |
 | A DB-backed test fails in a cloud session with "connection refused" | The database runs only while a session does: the SessionStart hook (`.agents/cloud-session-start.sh`) starts it. Run `service postgresql start` and rerun. Node and pnpm come from the environment's setup script (`/tmp/setup.log` in the session shows what it did) |
-| `ship` refused a sub-task for touching the schema | By design: a schema change goes to the trunk as its own small PR, then the task rebases onto it |
 | The approve you see was for another sha | `approve carried from <sha>` means identical content; anything else needs a fresh verdict, so wait for the reviewer or run `/review <n>` |
-| An agent's push was rejected on a path under `.github/workflows` or `.agents` | Only with the later machine-user setup (a push ruleset): the change is a PR you push yourself |
-
 ## Verified
 
 _(empty — the first adoption records here which verification items passed and when.)_

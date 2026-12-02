@@ -112,14 +112,6 @@ guard whose helper returns the wrong default. Run the evidence and report what y
     changed and that page is not listed: blocker. `Docs: none` with a reason the diff
     contradicts: blocker.
 
-A feature PR (head `feature/<topic>`, base the trunk) gets an integration review, not a
-second line-by-line one: confirm every first-parent commit is a reviewed sub-PR squash or a
-trunk merge (anything else is a direct push, review that hunk in full); every listed
-sub-PR has an approve verdict on its final head; read and probe the seams, the files more
-than one sub-PR touched; the umbrella checklist is ticked and the body says `Closes
-#<umbrella>`. Items 1, 2, 5, 6, 9 and 10 apply over the whole diff. Say in the verdict
-that this was an integration review and name the sub-PRs.
-
 ## Not executed
 
 List everything you could not run, and why: a suite that needs infrastructure the cloud
@@ -198,5 +190,5 @@ fetch: review the new head in full.
 ## Runtime notes
 
 Cloud: commands over two minutes are killed, so run long suites in the background and poll;
-the GitHub proxy has no GraphQL. Local (a child session on the
-desktop): the same protocol and the same `gh api` calls.
+the GitHub proxy has no GraphQL. Local (an Orca worker or a session you start by hand): the
+same protocol and the same `gh api` calls.

@@ -96,7 +96,7 @@ function isScanned(templatePath) {
 }
 
 // Every skill: frontmatter with a `name:` equal to its directory and a `description:`.
-// Only `status` runs exclusively on the desktop and may call the GraphQL `gh` subcommands.
+// Only `status` runs exclusively in local sessions and may call the GraphQL `gh` subcommands.
 function skillProblems(templatePath, text) {
   const match = /^skills\/([^/]+)\/SKILL\.md$/.exec(templatePath);
   if (!match) return [];

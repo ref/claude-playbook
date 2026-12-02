@@ -2,10 +2,9 @@
 
 `AGENTS.md` carries the principles (the strongest tier thinks, a cheap tier executes, the
 reviewer is never the author's session); this file carries the current model names and is
-the only place to edit when models change. The human picks the model of a session by the
-kind of work: the composer's model and effort picker remembers the last choice, so Sonnet
-5.5 at medium stays the normal state, and a session that needs to think switches to Fable
-5.2 at high and back.
+the only place to edit when models change. The human sets the model of a session by the
+kind of work, with `/model` and `/effort`: the task row is the normal state, and a session
+that needs to think switches to the serious-thinking row and back.
 
 | Kind of work | Model | Effort |
 |---|---|---|
@@ -23,6 +22,5 @@ A subagent never inherits its parent's model: the session that starts one names 
 in the call. A worker runs on the row above unless the manager states a reason in the brief
 for raising it; the manager does not lower it.
 
-A cloud session started from the desktop app ignores the model and effort the app was
-given, so the worker brief sets both itself on its first line (`/model`, `/effort`). An Orca
-worker takes them as `worker-start --model <model id> --effort <level>`.
+An Orca worker takes its model and effort as
+`worker-start --model <model id> --effort <level>`.

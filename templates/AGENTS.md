@@ -2,10 +2,9 @@
 
 Trunk-based: `{{DEFAULT_BRANCH}}` is the only branch that reaches users (a release is cut
 from it, or it deploys), and every change lands on it through a PR that the HUMAN approves
-and merges (squash). A feature too big for one PR lands on it phase by phase, or on a
-feature branch when the phases are unusable alone ("Feature branches"). The human does not
-read diffs: quality is enforced by CI, an executing review by a fresh session, and the
-rules below. This file is the workflow; rules about one area of the product live in
+and merges (squash). A feature too big for one PR lands on it phase by phase. The human
+does not read diffs: quality is enforced by CI, an executing review by a fresh session, and
+the rules below. This file is the workflow; rules about one area of the product live in
 `docs/rules/<topic>.md` ("Project rules") and are read by the task that touches that area.
 
 - **Commit as you go**, in logical well-scoped commits. Never add `Co-Authored-By`,
@@ -68,15 +67,11 @@ The cycle:
   seed becomes the umbrella: its body a checklist, one line per sub-issue in exactly the
   form `- [ ] #<n> — <title>` (the merge workflow ticks the line by that number). The docs
   are the snapshot; the umbrella issue is the live state.
-- **The phases land on the trunk one by one, by default.** The manager offers a feature
-  branch only when the phases are unusable until the last one lands, or the project deploys
-  on every push to the trunk; on the human's choice it creates `feature/<topic>` from the
-  trunk and writes `Branch: feature/<topic>` on its own line in the umbrella body, and every
-  sub-issue's base comes from that line. No line → the trunk.
-- **A change to the schema surface never rides a feature branch.** A new table, column or
-  index goes to the trunk as its own small PR, additive and backward-compatible; the phase
-  that uses it starts after that PR merged and the trunk was merged into the feature
-  branch.
+- **The phases land on the trunk one by one.** A phase that users must not see yet lands
+  hidden (not linked, or behind a flag), and the last phase reveals it.
+- **A change to the schema surface is its own small PR.** A new table, column or index goes
+  to the trunk additive and backward-compatible; the phase that uses it starts after that
+  PR merged.
 - **Substantial work is implemented in fresh sessions**: one worker per sub-issue, reading
   only this file, the spec, the plan and its issue. The spec session never implements.
 - **A brainstorm that outgrows its session hands off as a comment** on the seed issue,
@@ -90,56 +85,24 @@ The cycle:
 
 ## Branch discipline (core invariant)
 
-- Each task gets a FRESH branch from the latest state of its BASE: the trunk, or the
-  feature branch its umbrella names.
+- Each task gets a FRESH branch from the latest state of the trunk.
 
       git fetch origin --prune
-      git switch -C <type>/<short-name> origin/<base>   # type: fix | feat | chore
+      git switch -C <type>/<short-name> origin/{{DEFAULT_BRANCH}}   # type: fix | feat | chore
 
-  `feature/` is reserved for feature branches; a task branch is never named that.
 - One branch = one PR = one logical change. Small and short-lived.
 - **Never reuse a branch after merge.** A squashed branch's commits are ancestors of
-  nothing on the branch it merged into, so a reused branch re-proposes work that already
-  landed. Re-sync and cut a new one.
-- Rebase onto `origin/<base>` before opening a PR. Once the branch is pushed with an open PR,
-  bring the base in by MERGE (`git merge origin/<base>`), never a rebase: a rebase needs a
-  force push, which is on the "Never" list, and the reviewer's approve carries across a
-  base-only update. Nothing requires the branch to be up to date before the merge ("Require
+  nothing on the trunk, so a reused branch re-proposes work that already landed. Re-sync
+  and cut a new one.
+- Rebase onto `origin/{{DEFAULT_BRANCH}}` before opening a PR. Once the branch is pushed
+  with an open PR, bring the trunk in by MERGE (`git merge origin/{{DEFAULT_BRANCH}}`),
+  never a rebase: a rebase needs a force push, which is on the "Never" list, and the
+  reviewer's approve carries across a trunk-only update. Nothing requires the branch to be up to date before the merge ("Require
   branches to be up to date" is off), so a green PR is merged as it stands; the trunk's own
   `checks` run catches what two PRs break together.
 - **Acceptance is serial even when the work is not**: when three or more open PRs are READY
   to merge (all three checks green), start no new task until the queue drains. Ready,
   deliberately, not open.
-
-## Feature branches (a feature lands on the trunk whole)
-
-Opt-in, per umbrella: a feature whose phases are unusable until the last one lands (or a
-project that deploys on every push to the trunk) grows on `feature/<topic>` and reaches
-`{{DEFAULT_BRANCH}}` in ONE PR, after the human has tried the whole thing. Everything else
-goes to the trunk phase by phase.
-
-- One feature branch per umbrella, named on its own line in the umbrella body:
-  `Branch: feature/<topic>`.
-- A sub-issue's task branch is cut from the feature branch and its PR targets it. Same CI,
-  same review, same human approval, only the base differs. Nothing deploys.
-- **The feature branch takes the trunk by MERGE, never by rebase**:
-  `git merge origin/{{DEFAULT_BRANCH}}`, then push. A rebase rewrites the commits the open
-  sub-PRs were cut from. Agents do this merge themselves, before cutting a sub-task when
-  the branch is behind and in `ship` before the feature's own PR; it is the one case where
-  an agent pushes to a branch it did not cut. Never force-push a feature branch. A lockfile
-  conflict is never resolved by hand.
-- The feature branch is not protected server-side, on purpose: the ruleset would refuse the
-  merge above and the "Update branch" button alike. Its gate is the trunk's: the feature PR
-  runs every required check and gets its own review.
-- The hand check happens in the human's checkout on the feature branch; a bug found there
-  is a new sub-issue.
-- The feature PR (`feature/<topic>` → `{{DEFAULT_BRANCH}}`) is opened by `ship` run on the
-  feature branch: `Closes #<umbrella>`, the list of sub-PRs, and an integration review
-  (the reviewer checks the sum, the seams and the gate, not every line again).
-- After the merge the feature branch is dead. A second wave is a new umbrella with a new
-  branch.
-- `Closes #<sub-issue>` closes nothing by itself on a merge into a feature branch; the
-  `feature-merge` workflow closes it and ticks the umbrella line.
 
 ## Magnet files (one in-flight branch at a time)
 
@@ -163,10 +126,9 @@ share ONE dev database:
   to the shared instance. After it merges, rebuild the instance from the trunk before the
   next schema task starts.
 - The schema-changing branch commits its generated migration in the SAME PR.
-- A schema change never rides a feature branch ("Specs and plans").
 - Tests use their OWN database, never the dev one, and its name contains `test` so that a
   misconfigured run fails loudly instead of wiping dev data.
-- **Run the test suite one working copy at a time.** Worktrees (the desktop app's or Orca's) copy the same
+- **Run the test suite one working copy at a time.** Orca worktrees copy the same
   `.env.local` (`.worktreeinclude`), so unless the project derives a test database name per
   worktree they all share ONE test database, and parallel runs truncate each other's data.
   Until it does, never start the suite while another working copy's run may be in flight
@@ -176,7 +138,7 @@ share ONE dev database:
 ## Getting to the trunk
 
 - **`ship`** (`.agents/skills/ship/SKILL.md`) executes this section: refuse on the trunk or
-  a dirty tree, rebase onto the PR's base, gate, pre-review, push, PR. This section is
+  a dirty tree, rebase onto the trunk, gate, pre-review, push, PR. This section is
   canonical: on drift it wins and the skill file is the bug.
 - Run the full gate before pushing (format with the formatter, never by hand):
 
@@ -184,7 +146,7 @@ share ONE dev database:
 
 - **Pre-review**: before opening the PR, run `/code-review` on your own diff and fix what
   it finds. It is the same-family pre-gate; the real review is the executing reviewer's.
-- Open the PR against its base through the REST API (`gh api repos/{owner}/{repo}/pulls`),
+- Open the PR against the trunk through the REST API (`gh api repos/{owner}/{repo}/pulls`),
   never a draft. **In a cloud session every GitHub call is `gh api`**: the proxy blocks
   GraphQL, so the pull-request and issue subcommands of `gh` fail there.
 - The PR title becomes the squash-commit title: a conventional commit.
@@ -197,8 +159,8 @@ share ONE dev database:
   `README.md`, this file or `docs/*`, the same PR updates the doc. Anything the human runs
   or must remember goes into `docs/RUNBOOK.md`; the reviewer blocks on omissions.
 - Every PR body links its issue: `Closes #N`, `Refs #N` for an umbrella that stays open
-  (a spec PR, a sub-PR that leaves its umbrella open; the feature PR writes
-  `Closes #<umbrella>`), or `No issue` only when there genuinely is none.
+  (a spec PR, a sub-PR that leaves its umbrella open), or `No issue` only when there
+  genuinely is none.
 - **Three checks gate the merge**: `checks` (the short run: gitleaks, format, lint, knip,
   types, the tests; it also runs on every code push to `{{DEFAULT_BRANCH}}`), `pr-gates`
   (the PR's title, body, test integrity and gates changed) and `review-verdict`, plus the
@@ -321,7 +283,6 @@ week is fixed, never skipped.
 ## Never (stop and confirm)
 
 - Force-pushing or rewriting `{{DEFAULT_BRANCH}}`.
-- Rebasing or force-pushing a `feature/*` branch: it takes the trunk by merge only.
 - Deleting branches or working copies you did not create.
 - Merging over unresolved conflicts.
 - Approving or merging a PR.
@@ -332,8 +293,8 @@ week is fixed, never skipped.
 - Weakening or deleting anything under `.github/workflows/`, `.githooks/` or `.agents/` on
   a task that is not about those files.
 
-The "commit and push freely" rule applies to YOUR OWN branch only: never to
-`{{DEFAULT_BRANCH}}`, and to a feature branch only for the trunk merge described above.
+The "commit and push freely" rule applies to YOUR OWN branch only, never to
+`{{DEFAULT_BRANCH}}`.
 
 ## Project rules (read on demand)
 

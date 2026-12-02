@@ -1,16 +1,13 @@
 name: Feature merge
 
-# Keeps the umbrella issue true when a PR merges somewhere other than the default branch.
-# A sub-task's PR lands on its feature branch, and GitHub honors `Closes #N` only on a
-# default-branch merge, so without this every sub-issue stays open and every umbrella line
-# stays unticked.
+# Keeps the umbrella issue true. For every merged pull request, each issue the body names
+# with a closing keyword gets its line ticked in its umbrella's checklist, found through the
+# `Refs #<umbrella>` the sub-issue carries. The line must read `- [ ] #<n> …`; a line that
+# names the issue in prose is not found, by design.
 #
-# For every merged pull request:
-#   1. base is not the default branch: close each issue the body names with a closing
-#      keyword, with a comment naming the PR and the branch;
-#   2. any base: tick that issue's line in its umbrella's checklist, found through the
-#      `Refs #<umbrella>` the sub-issue carries. The line must read `- [ ] #<n> …`; a line
-#      that names the issue in prose is not found, by design.
+# A PR merged into a branch other than the default one also gets those issues closed here,
+# with a comment naming the PR and the branch: GitHub honors `Closes #N` only on a
+# default-branch merge.
 #
 # Not a status check and never a required one: it fires after the merge, when there is
 # nothing left to block. The default token is enough, and its writes do not trigger other

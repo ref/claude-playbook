@@ -1,9 +1,9 @@
 ---
 name: ship
-description: Take a finished task branch to a pull request: rebase onto its base, run the full gate, run the pre-review, push, open the PR through the REST API with the evidence sections filled, then wait for the checks and the reviewer, fix what goes red and tell the human when it is ready. On a feature branch, ship the whole feature to the trunk. Use when asked to ship, push or open a PR for the current branch.
+description: Take a finished task branch to a pull request: rebase onto the trunk, run the full gate, run the pre-review, push, open the PR through the REST API with the evidence sections filled, then wait for the checks and the reviewer, fix what goes red and tell the human when it is ready. Use when asked to ship, push or open a PR for the current branch.
 ---
 
-You are shipping the current branch: bring it up to date with its base, run the gate, run
+You are shipping the current branch: bring it up to date with the trunk, run the gate, run
 the pre-review, push, open the PR, then wait for the checks and the reviewer and act on
 the outcome. Run this when the work is done and committed.
 
@@ -13,17 +13,9 @@ stops the ship; it is never skipped. Every GitHub call is `gh api` (REST): this 
 in cloud sessions, where the GraphQL proxy is blocked, and a draft PR cannot be marked
 ready without GraphQL, so there are no draft PRs.
 
-Find the trunk and resolve the BASE:
+Find the trunk, the base of every PR:
 
     gh api repos/{owner}/{repo} --jq .default_branch
-
-- The current branch is `feature/<topic>` → a FEATURE SHIP: base is the trunk and steps 2
-  and 5 take their feature form below.
-- A PR already exists for this branch (`gh api "repos/{owner}/{repo}/pulls?head=<owner>:<branch>"`)
-  → its base stands.
-- Otherwise the issue decides: its umbrella (`Refs #<umbrella>`) carries
-  `Branch: feature/<topic>` → that branch; no such line → the trunk. Unsure → ask, never
-  guess the trunk: a sub-task shipped there deploys half a feature.
 
 ## 1. Refuse to ship the wrong thing
 
@@ -31,29 +23,18 @@ Find the trunk and resolve the BASE:
 
 - On the trunk → STOP. Agents never push to it.
 - Dirty tree → STOP. Commit first, or say what the stray files are.
-- Feature ship with unticked umbrella lines → STOP and say which sub-issues are open.
-- The BASE is a feature branch (or this is a feature ship) and `git diff origin/<base>...HEAD
-  --stat` shows a change to the schema surface (migrations, schema definitions, whatever
-  `AGENTS.md` "Shared mutable state" names) → STOP. A schema change never rides a feature
-  branch: it ships to the trunk as its own small PR, and this task rebases onto it after it
-  merges. Say which files tripped the refusal.
 
-## 2. Bring the branch up to date with its base
+## 2. Bring the branch up to date with the trunk
 
-A task branch with no PR yet rebases:
+A branch with no PR yet rebases:
 
     git fetch origin --prune
-    git rebase origin/<base>
+    git rebase origin/<trunk>
 
-A task branch that is already pushed with an open PR merges the base in instead (a rebase
-would need a force push, which is forbidden to you; the reviewer's approve carries across a
-base-only update):
-
-    git fetch origin --prune
-    git merge origin/<base>
-
-A feature branch (feature ship) merges the trunk in and never rebases: its open sub-PRs
-hang off its commits.
+A branch that is already pushed with an open PR
+(`gh api "repos/{owner}/{repo}/pulls?head=<owner>:<branch>"`) merges the trunk in instead (a
+rebase would need a force push, which is forbidden to you; the reviewer's approve carries
+across a trunk-only update):
 
     git fetch origin --prune
     git merge origin/<trunk>
@@ -83,23 +64,21 @@ forbidden to you.
 Write the body to a scratch file outside the repository, following
 `.github/pull_request_template.md` section by section, then:
 
-    gh api -X POST repos/{owner}/{repo}/pulls -f title='<title>' -f head=<branch> -f base=<base> -F body=@<scratch file>
+    gh api -X POST repos/{owner}/{repo}/pulls -f title='<title>' -f head=<branch> -f base=<trunk> -F body=@<scratch file>
 
 If a PR already exists for this branch, the push updated it: do not open a second one.
 
 **Title:** a conventional commit (`feat(feed): …`); it becomes the squash-commit title and
-`pr-gates` fails anything else. A feature ship's title names the feature.
+`pr-gates` fails anything else.
 
 **Body:** write these, do not just fill them. `pr-gates` tests them for presence; the
 reviewer tests them for truth.
 
 - **Issue link:** `Closes #<n>`, `Refs #<n>` for an umbrella that stays open, or `No issue`.
-  Exactly one kind. A feature ship writes `Closes #<umbrella>` and, under `## What changed`,
-  lists the sub-PRs that make it up (the reviewer checks the diff against that list).
+  Exactly one kind.
 - **`## What changed`:** three lines.
 - **`## How to test by hand`:** at most five concrete steps, where to go, what to click,
-  what must happen; the only section the human reads before testing. For a feature ship:
-  the whole feature end to end on the feature branch.
+  what must happen; the only section the human reads before testing.
 - **`## Evidence`:** the gate's final lines, the tests added by name, the pre-review's
   summary. Real output, never a claim. A screenshot only when one is cheap with tooling the
   project already has; otherwise `## How to test by hand` is the evidence for UI. Never set
