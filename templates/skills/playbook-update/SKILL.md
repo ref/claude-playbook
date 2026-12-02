@@ -90,6 +90,13 @@ compare it with the installed file. Two classes:
   hook, the worker brief and routing files. Compare byte for byte; a difference is drift to
   sync. Show the diff, write on the human's yes.
 
+**An action pin that is newer in the project is not drift**, in either class. Dependabot
+bumps the `uses:` lines of the installed workflows on its own schedule (the commit sha and
+the version in the comment after it), and the playbook's templates lag behind. Where the
+only difference on a `uses:` line is a higher version in the project, keep the installed
+line, do not offer the template's, and name the action and both versions in the report. A
+pin that is older in the project is synced like any other difference.
+
 Also report: template files that are new upstream and not installed (offer to install),
 and installed files whose template was removed upstream (offer to delete). A removed
 file is shown and confirmed, never deleted silently.
