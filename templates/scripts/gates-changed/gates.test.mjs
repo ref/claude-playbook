@@ -9,10 +9,41 @@ import { check, isProtectedPath, loadConfig } from './gates.mjs';
 
 const body = (text) => `## What changed\n\nx\n\n## Gates changed\n\n${text}\n\n## Docs\n\nDocs: none — x\n`;
 
-test('the shipped protected.json carries the gates every adopter has', () => {
-  const config = loadConfig();
-  assert.deepEqual(config.prefixes, ['.github/workflows/', '.githooks/', '.agents/']);
-  assert.deepEqual([...config.files], ['AGENTS.md', 'CLAUDE.md', '.claude/settings.json']);
+// The gates every adopter has. This file is installed byte for byte, while protected.json is
+// the project's: it may add entries, never take one away. So the installed file is read only
+// to check that this minimum is still in it, and every assertion that a path is NOT protected
+// runs against this baseline, where a project's own entries cannot turn it red.
+const BASELINE = {
+  prefixes: ['.github/workflows/', '.githooks/', '.agents/'],
+  files: new Set(['AGENTS.md', 'CLAUDE.md', '.claude/settings.json']),
+};
+
+function missingFromBaseline(config) {
+  return [
+    ...BASELINE.prefixes.filter((prefix) => !config.prefixes.includes(prefix)),
+    ...[...BASELINE.files].filter((file) => !config.files.has(file)),
+  ];
+}
+
+function configFile(content) {
+  const file = join(mkdtempSync(join(tmpdir(), 'gates-')), 'protected.json');
+  writeFileSync(file, JSON.stringify(content));
+  return loadConfig(pathToFileURL(file));
+}
+
+test('the installed protected.json still carries the gates every adopter has', () => {
+  assert.deepEqual(missingFromBaseline(loadConfig()), []);
+});
+
+test("a project's own entries keep the baseline check green, a removed gate turns it red", () => {
+  const prefixes = [...BASELINE.prefixes];
+  const files = [...BASELINE.files];
+  assert.deepEqual(missingFromBaseline(configFile({ prefixes: [...prefixes, 'e2e/'], files: [...files, 'vitest.config.ts'] })), []);
+  assert.deepEqual(missingFromBaseline(configFile({ prefixes: prefixes.slice(1), files })), ['.github/workflows/']);
+  assert.deepEqual(missingFromBaseline(configFile({ prefixes, files: ['AGENTS.md', 'vitest.config.ts'] })), [
+    'CLAUDE.md',
+    '.claude/settings.json',
+  ]);
 });
 
 test('protected paths', () => {
@@ -31,15 +62,12 @@ test('protected paths', () => {
 
 test('ordinary paths are not protected', () => {
   for (const p of ['src/a.ts', 'docs/RUNBOOK.md', 'README.md', '.github/pull_request_template.md', 'vitest.config.ts', 'docs/AGENTS.md']) {
-    assert.equal(isProtectedPath(p), false, p);
+    assert.equal(isProtectedPath(p, BASELINE), false, p);
   }
 });
 
 test('a project adds its own gate files through the config', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'gates-'));
-  const file = join(dir, 'protected.json');
-  writeFileSync(file, JSON.stringify({ prefixes: ['.agents/'], files: ['AGENTS.md', 'vitest.config.ts'] }));
-  const config = loadConfig(pathToFileURL(file));
+  const config = configFile({ prefixes: ['.agents/'], files: ['AGENTS.md', 'vitest.config.ts'] });
   assert.equal(isProtectedPath('vitest.config.ts', config), true);
   assert.equal(isProtectedPath('src/vitest.config.ts', config), false);
   assert.equal(isProtectedPath('.githooks/pre-push', config), false, 'only what the config lists');
@@ -49,22 +77,19 @@ test('a project adds its own gate files through the config', () => {
 });
 
 test('a config missing a key means no entries of that kind', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'gates-'));
-  const file = join(dir, 'protected.json');
-  writeFileSync(file, JSON.stringify({ files: ['AGENTS.md'] }));
-  const config = loadConfig(pathToFileURL(file));
+  const config = configFile({ files: ['AGENTS.md'] });
   assert.equal(isProtectedPath('AGENTS.md', config), true);
   assert.equal(isProtectedPath('.agents/x.mjs', config), false);
 });
 
 test('no protected path touched: passes without the section', () => {
-  const r = check({ files: ['src/a.ts'], body: '## What changed\n\nx\n', author: 'ref' });
+  const r = check({ files: ['src/a.ts'], body: '## What changed\n\nx\n', author: 'ref', config: BASELINE });
   assert.equal(r.ok, true);
   assert.deepEqual(r.touched, []);
 });
 
 test('protected path without the section fails and names the path and the section', () => {
-  const r = check({ files: ['src/a.ts', '.github/workflows/ci.yml'], body: '## What changed\n\nx\n', author: 'ref' });
+  const r = check({ files: ['src/a.ts', '.github/workflows/ci.yml'], body: '## What changed\n\nx\n', author: 'ref', config: BASELINE });
   assert.equal(r.ok, false);
   assert.deepEqual(r.touched, ['.github/workflows/ci.yml']);
   assert.match(r.message, /\.github\/workflows\/ci\.yml/);
