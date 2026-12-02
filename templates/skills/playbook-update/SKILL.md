@@ -26,6 +26,14 @@ say so.
 
 A fresh clone every time, never a stale copy. Delete the temporary directory when done.
 
+**Then check this file against the clone's copy of itself**
+(`<tmpdir>/templates/skills/playbook-update/SKILL.md`). The file you are reading is the
+installed copy, as old as the last sync, and the rules of the sync move too: a file changes
+class, a new project-owned file appears. An old copy would offer to overwrite a file the
+project now owns. If the two differ, read the clone's copy and follow it from step 3 on, in
+place of this file, and say in the report that you did. The installed copy is then synced
+like every other kept-identical file.
+
 ## 3. Fast path
 
 If `git -C <tmpdir> rev-parse HEAD` equals the lock's `commit`: report `up to date at <sha>`,
