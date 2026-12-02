@@ -168,9 +168,22 @@ opens with the same `VERDICT:` line.
 
 Re-review after the author pushes: post a new comment whose first line names the new head
 sha; never edit the old one. Verify every prior blocker against the pushed code, not the
-commit message, and re-run the probes that caught them. A push that changes no content
-(an "Update branch" merge, a rebase with an unchanged diff) needs no new verdict: the
-`review-verdict` check carries the earlier approve forward by comparing the patch.
+commit message, and re-run the probes that caught them.
+
+**A new head whose content did not change still needs a comment** (an "Update branch"
+merge, the base merged in, a rebase with an unchanged diff). The `review-verdict` workflow
+runs only when a verdict comment lands, so a head you stay silent about never gets its
+status and the PR cannot be merged. You do not review it again. Check that the patch is the
+same, for the new head and for the head your latest verdict names (`git fetch origin <that
+sha>` when it is not local):
+
+    git diff --full-index "$(git merge-base origin/<base> <sha>)" <sha> | git patch-id --verbatim
+
+The same id: post that verdict again as a new comment, its first line still naming the sha
+you reviewed and its last line unchanged, with one sentence between them saying which new
+head carries the same patch. The workflow compares the two patches itself and carries the
+verdict to the new head (`approve carried from <sha>`). A different id, or a sha you cannot
+fetch: review the new head in full.
 
 ## Never
 
