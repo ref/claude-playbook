@@ -24,9 +24,10 @@ you may write freely. Two standing cases:
 
 - An existing `.claude/settings.json` is MERGED, never replaced: the template owns only the
   `attribution` keys (`commit` and `pr` empty: no trailer in commits, no footer in PR
-  bodies; `sessionUrl: false`: no claude.ai session link in commits and PR bodies) and one
-  allow rule; the repository's own settings, permissions and hooks beside them are
-  untouched. The
+  bodies; `sessionUrl: false`: no claude.ai session link in commits and PR bodies), one
+  allow rule and one `PreToolUse` hook (`.agents/scripts/guard/guard.mjs`, which refuses
+  the commands `AGENTS.md` leaves to the human); the repository's own settings, permissions
+  and hooks beside them (its own `PreToolUse` hooks included) are untouched. The
   allow rule names one file, the PR wait that `ship` runs in the background
   (`node .agents/scripts/pr-wait/wait.mjs`), so a permission prompt never stalls it; never a
   wildcard such as `node .agents/scripts/*`, which would also match
@@ -47,7 +48,7 @@ toolchain is out of scope: say so and stop.
 | `RUNBOOK.md` | `docs/RUNBOOK.md` |
 | `agents/routing.md`, `agents/worker-brief.md` | `.agents/routing.md`, `.agents/worker-brief.md` |
 | `skills/<name>/SKILL.md` for `do`, `ship`, `review`, `status`, `playbook-update`, `playbook-compact` | `.agents/skills/<name>/SKILL.md` |
-| `scripts/test-integrity/`, `scripts/pr-hygiene/`, `scripts/gates-changed/`, `scripts/ci-scope/`, `scripts/pr-wait/` (every file, tests included) | `.agents/scripts/<module>/` |
+| `scripts/test-integrity/`, `scripts/pr-hygiene/`, `scripts/gates-changed/`, `scripts/ci-scope/`, `scripts/pr-wait/`, `scripts/guard/` (every file, tests included) | `.agents/scripts/<module>/` |
 | `workflows/ci.yml`, `pr-gates.yml`, `feature-merge.yml` | `.github/workflows/` |
 | `workflows/release.yml` (optional: only where a `Dockerfile` exists, "Arm the hook, offer the settings") | `.github/workflows/release.yml` |
 | `pull_request_template.md`, `dependabot.yml` | `.github/` |

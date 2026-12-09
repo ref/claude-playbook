@@ -15,8 +15,8 @@ made you do yourself, in this session**, with no child session, no subagent, no 
 spec (step 3). You are restartable: the umbrella issue, the PRs and the
 committed docs are the state, never your context.
 
-`AGENTS.md` is canonical. This file never restates a rule it could point at; where the two
-disagree, `AGENTS.md` wins and this file is the bug. Every GitHub call below is `gh api`
+`AGENTS.md` holds the rules and this file the procedure. Where a rule in the two
+disagrees, `AGENTS.md` wins and this file is the bug. Every GitHub call below is `gh api`
 (REST), the form that works in every runtime; `{owner}` and `{repo}` are filled in by `gh`
 itself.
 

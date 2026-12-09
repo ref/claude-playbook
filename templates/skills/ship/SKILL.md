@@ -7,8 +7,8 @@ You are shipping the current branch: bring it up to date with the trunk, run the
 prove the tests, run the pre-review, push, open the PR, then wait for the checks and act on
 the outcome. Run this when the work is done and committed.
 
-**`AGENTS.md` "Getting to the trunk" is canonical**: it defines this ritual and this file
-executes it. Where they disagree, `AGENTS.md` wins and this file is the bug. A red step
+**`AGENTS.md` "Getting to the trunk" holds the rules; this file is the procedure.** Where a
+rule in the two disagrees, `AGENTS.md` wins and this file is the bug. A red step
 stops the ship; it is never skipped. Every GitHub call is `gh api` (REST), and there are
 no draft PRs.
 
@@ -107,7 +107,7 @@ did not apply (docs, config, pure deletion), say so outright.
 
 ## 6. Wait for the checks, then report
 
-`AGENTS.md` "After the PR is open" is canonical for this step. After every push to the PR
+`AGENTS.md` "After the PR is open" holds the rules of this step. After every push to the PR
 (the one that opened it, and every fix push after it), start the wait in the background
 (the Bash tool's `run_in_background`, timeout 40 minutes, longer than the wait's own 30),
 with the sha you just pushed (`git rev-parse HEAD`) written out literally, so the command
