@@ -1,28 +1,36 @@
 ---
 name: status
-description: Where are we: umbrella issues with their checklists, open PRs by stage with their review verdicts and checks, open issues, answered in the chat in at most fifteen lines. Local sessions only. Use when asked for status, progress or what is open.
+description: Where are we: umbrella issues with their checklists, open PRs by stage with their checks, what merged since the last release with the risky PRs flagged, open issues, answered in the chat in at most twenty lines. Use when asked for status, progress or what is open.
 ---
 
-Local sessions only. This is the one skill that may use `gh pr` and `gh issue` (GraphQL),
-which the cloud proxy blocks; in a cloud session, say so and use `gh api` instead.
+This is the one skill that uses `gh pr` and `gh issue`; the others use `gh api`.
 
 Read live, no page, no loop:
 
     gh issue list --state open --json number,title,body,labels
-    gh pr list --state open --json number,title,body,headRefName,baseRefName,statusCheckRollup,author
+    gh pr list --state open --json number,title,body,headRefName,headRefOid,baseRefName,statusCheckRollup,author,comments
     gh pr list --state merged --limit 10 --json number,title,baseRefName,mergedAt
 
 Then:
 
 - **Umbrellas.** An open issue whose body carries a checklist of `- [ ] #<n>` and
   `- [x] #<n>` lines is an umbrella: count the ticked lines against the unticked.
-- **PRs by stage.** For each open PR, in this order: waiting for checks (any required check
-  pending or red: name it); waiting for the verdict (`review-verdict` pending or failing:
-  quote the status description, for example `no verdict for <sha>`); blocked (the latest
-  verdict is a blocker); ready for you (all three checks green: `checks`, `pr-gates`,
-  `review-verdict`), with the first line of its "How to test by hand".
+- **PRs by stage.** For each open PR, in this order: waiting for checks (`checks` or
+  `pr-gates` pending or red: name it); on a spec PR (every file under `docs/specs/` or
+  `docs/plans/`) or a gates PR (its body has a `## Gates changed` section), waiting for your
+  review (no comment whose first line is `Reviewed-by: …, head <its head sha>`: suggest
+  `/review <n>` in a fresh session) or blocked (that verdict is a blocker); ready for you
+  (the checks green, and on a spec or gates PR the approve), with the first line of its
+  "How to test by hand".
+- **Since the last release.** The last release: `gh api repos/{owner}/{repo}/releases/latest
+  --jq .tag_name` (none: the newest tag; none either: skip this block). The PRs merged
+  after it: `git fetch origin` then `git log --first-parent --format='%h %s'
+  <tag>..origin/<trunk>`. A PR is risky when its files (`git show --name-only --format=
+  <sha>`) match `AGENTS.md` "Risky paths", or it adds a migration or deletes data. Report
+  the count and each risky PR with what made it risky; any risky PR → suggest `/review
+  release` in a fresh session before the release.
 - **Open issues.** The ones no umbrella or open PR covers.
 
-Answer in the chat in at most fifteen lines: one line per umbrella (`#<n> <title>: 3 of
-5 done`), one per PR (`#<n> <stage> — <what is next>`), then the uncovered issues as a
-single line. Say what you could not read rather than guessing.
+Answer in the chat in at most twenty lines: one line per umbrella (`#<n> <title>: 3 of
+5 done`), one per PR (`#<n> <stage> — <what is next>`), the release block (`since v12: 7
+PRs, risky: #41 migration, #44 auth`), then the uncovered issues as a single line. Say what you could not read rather than guessing.

@@ -12,15 +12,11 @@ function run(name, conclusion, id = 1) {
     : { id, name, status: 'completed', conclusion, html_url: `https://ci/${name}/${id}` };
 }
 
-function verdict(state, description) {
-  return { context: 'review-verdict', state, description, target_url: '' };
-}
-
 const GREEN_RUNS = ['checks', 'pr-gates'].map((n) => run(n, 'success'));
-const APPROVED = verdict('success', `approve for ${SHA}`);
+const APPROVED = { context: 'some/status', state: 'success', description: 'ok', target_url: '' };
 
-test('the required list is the three merge gates', () => {
-  assert.deepEqual(REQUIRED, ['checks', 'pr-gates', 'review-verdict']);
+test('a PR waits for the two gates', () => {
+  assert.deepEqual(REQUIRED, ['checks', 'pr-gates']);
 });
 
 test('every required check passed: green', () => {
@@ -31,45 +27,15 @@ test('every required check passed: green', () => {
 });
 
 test('green needs every required check, not just one passing run', () => {
-  const r = classify({ checkRuns: [run('checks', 'success')], statuses: [APPROVED] });
+  const r = classify({ checkRuns: [run('checks', 'success')], statuses: [] });
   assert.equal(r.outcome, 'pending');
   assert.deepEqual(r.pending, ['pr-gates']);
 });
 
-test('no review-verdict status yet: pending on it', () => {
-  const r = classify({ checkRuns: GREEN_RUNS, statuses: [] });
-  assert.equal(r.outcome, 'pending');
-  assert.deepEqual(r.pending, ['review-verdict']);
-});
-
-test('review-verdict pending (waiting for the reviewer): pending', () => {
+test('a failed commit status is red with kind status', () => {
   const r = classify({
     checkRuns: GREEN_RUNS,
-    statuses: [verdict('pending', `no verdict for ${SHA}; waiting for the reviewer`)],
-  });
-  assert.equal(r.outcome, 'pending');
-  assert.deepEqual(r.pending, ['review-verdict']);
-});
-
-test('an older workflow reports no verdict as failure: still pending, not red', () => {
-  const r = classify({ checkRuns: GREEN_RUNS, statuses: [verdict('failure', `no verdict for ${SHA}`)] });
-  assert.equal(r.outcome, 'pending');
-  assert.deepEqual(r.failed, []);
-});
-
-test('a reviewer blocker is red with kind blocker', () => {
-  const r = classify({ checkRuns: GREEN_RUNS, statuses: [verdict('failure', `blocker for ${SHA}`)] });
-  assert.equal(r.outcome, 'red');
-  assert.deepEqual(
-    r.failed.map((f) => [f.name, f.kind]),
-    [['review-verdict', 'blocker']],
-  );
-});
-
-test('a review-verdict failure that is not a verdict is red with kind status', () => {
-  const r = classify({
-    checkRuns: GREEN_RUNS,
-    statuses: [verdict('failure', 'repository variable REVIEWER_LOGINS is not set')],
+    statuses: [{ context: 'deploy/preview', state: 'failure', description: 'no', target_url: '' }],
   });
   assert.equal(r.outcome, 'red');
   assert.equal(r.failed[0].kind, 'status');
@@ -85,7 +51,7 @@ test('one failed check is red at once, while the others still run', () => {
     r.failed.map((f) => [f.name, f.kind, f.url]),
     [['checks', 'check', 'https://ci/checks/1']],
   );
-  assert.deepEqual(r.pending, ['checks', 'pr-gates', 'review-verdict']);
+  assert.deepEqual(r.pending, ['checks', 'pr-gates']);
 });
 
 test('timed_out, startup_failure and action_required are red too', () => {
@@ -188,7 +154,7 @@ test('waitFor returns red on the first poll that shows a failure', async () => {
 test('waitFor polls through pending until green', async () => {
   const h = harness([
     { checkRuns: [] },
-    { checkRuns: GREEN_RUNS, statuses: [verdict('pending', 'no verdict')] },
+    { checkRuns: [run('checks', 'success')] },
     { checkRuns: GREEN_RUNS, statuses: [APPROVED] },
   ]);
   const r = await waitFor({ pr: 7, sha: SHA, ...h, ...OPTS });
@@ -197,10 +163,10 @@ test('waitFor polls through pending until green', async () => {
 });
 
 test('waitFor gives up with timeout and names what is still pending', async () => {
-  const h = harness([{ checkRuns: GREEN_RUNS, statuses: [verdict('pending', 'no verdict')] }]);
+  const h = harness([{ checkRuns: [run('checks', 'success')] }]);
   const r = await waitFor({ pr: 7, sha: SHA, ...h, ...OPTS });
   assert.equal(r.outcome, 'timeout');
-  assert.deepEqual(r.pending, ['review-verdict']);
+  assert.deepEqual(r.pending, ['pr-gates']);
   assert.equal(h.sleeps.length, 60);
 });
 

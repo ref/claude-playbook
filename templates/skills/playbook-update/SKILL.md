@@ -62,8 +62,7 @@ compare it with the installed file. Two classes:
   trimmed to the project's scripts), `.github/workflows/release.yml` where it is installed
   (its `ADAPT` blocks are the project's), `.agents/scripts/gates-changed/protected.json`
   (the project adds its own gate files), `.claude/settings.json`,
-  `.github/dependabot.yml` (it may carry extra ecosystems), `.agents/cloud-session-start.sh`
-  (the project adapts it to its services). These are never overwritten and never skipped:
+  `.github/dependabot.yml` (it may carry extra ecosystems). These are never overwritten and never skipped:
   **on every run, the fast path included, diff the installed file against the CURRENT
   rendered template**, not against the delta between the two lock commits. A hunk that
   landed upstream long ago and never reached the project is exactly what this catches.

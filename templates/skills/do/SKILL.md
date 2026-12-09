@@ -1,6 +1,6 @@
 ---
 name: do
-description: Manager skill: take a GitHub issue to its next stage end to end. Decide whether it needs a spec and plan first, write them, file the sub-issues, spawn workers with a fixed brief, relay review blockers, report to the human. Use when asked to work on, pick up, spec out or fix an issue by number. Small work with the decision made is done in place, in this session; on substantial work the manager never writes product code.
+description: Manager skill: take a GitHub issue to its next stage end to end. Decide whether it needs a spec and plan first, write them, file the sub-issues, spawn workers with a fixed brief, have the spec PR reviewed, report to the human. Use when asked to work on, pick up, spec out or fix an issue by number. Small work with the decision made is done in place, in this session; on substantial work the manager never writes product code.
 argument-hint: <issue-number>
 ---
 
@@ -119,6 +119,10 @@ before any approach or mockup, and every approach carries its cost.
 - Commit both in a docs-only PR with `Refs #<issue>`, through a worker or by following the
   `ship` skill yourself for documents only; the human merges it (`checks` skips its heavy
   steps for documents and stays green).
+- The spec PR is the one kind of PR a reviewer reads before the merge: spec errors are the
+  expensive ones. Nothing starts that reviewer automatically: tell the human the spec PR
+  needs `/review <pr>` in a fresh session (any model or runtime) before the merge. Fix the
+  blockers the verdict lists, push, and tell the human the new head needs a new review.
 - File one sub-issue per phase (`gh api -X POST repos/{owner}/{repo}/issues`), each linking
   the spec and carrying `Refs #<issue>`. Edit the seed into the umbrella: a checklist, one
   line per sub-issue in exactly the form `- [ ] #<n> — <title>` (the merge workflow ticks
@@ -156,7 +160,7 @@ Create one Run for this issue, then one worker per sub-issue:
 
 The brief goes in as one single-quoted argument; model and effort are the `--model` and
 `--effort` flags, and `launch.effective` in the receipt shows what the worker got. Every
-`'` inside a single-quoted `--spec` (the brief's, the verdict's) is written `'\''`, or the
+`'` inside a single-quoted `--spec` (the brief's included) is written `'\''`, or the
 shell ends the argument there. Orca prepends a preamble that tells the worker how to
 report: its `worker_done` summary is the brief's one-line report. A `worker-start` that
 exits non-zero is not relaunched: read its `failedStage` and `residualResources` and follow
@@ -165,10 +169,10 @@ orchestration command).
 
 ## 6. Relay
 
-- The worker waits on its own PR and fixes red checks and review blockers itself, up to
+- The worker waits on its own PR and fixes red checks itself, up to
   three rounds (`AGENTS.md` "After the PR is open"); it reports to you when the PR is
-  green or needs the human. Relay a blocker yourself only when the worker gave up on it or
-  is gone: read the verdict comment on the PR head and pass its numbered list on.
+  green or needs the human. Relay a red yourself only when the worker gave up on it or is
+  gone: read the failed check on the PR head and pass it on.
 - Wait on the Run's inbox, not on the terminals:
 
       orca orchestration check --wait --types "worker_done,escalation,question" --timeout-ms 900000 --json
@@ -179,24 +183,22 @@ orchestration command).
   An `escalation` goes to the human. A `worker_done` names an open PR the worker has
   already waited on, green or needing the human: run `worker-retain` on that dispatch (its
   worktree stays for later fixes) and report the PR. A timeout is a checkpoint, not a
-  failure: read the latest verdict on each open PR head. On a blocker the worker gave up
+  failure: read the checks on each open PR head. On a red the worker gave up
   on, once the human has said how to proceed, reuse the worker's terminal (from
-  `worker-show --dispatch <id>`) for a new task, `worker-start --spec '<the verdict's
-  numbered list and the human's answer; fix, gate, push, wait, report>' --terminal <handle>
+  `worker-show --dispatch <id>`) for a new task, `worker-start --spec '<what is red
+  and the human's answer; fix, gate, push, wait, report>' --terminal <handle>
   --json`. Once its PR is merged, `worker-release` the dispatch and remove the worktree you
   created: `orca worktree rm --worktree path:<its path> --json`.
 - Report to the human in one line per PR: `PR #<n> ready, test: <the first step of its
   "How to test by hand">`, and send the full steps when asked. The human tests, approves on
   GitHub and merges; you never approve or merge.
-- A blocker you cannot route (the worker is gone, the verdict is missing for a long time)
-  goes to the human with what you tried; a missing verdict is run by hand with `/review
-  <pr>` in a fresh session.
+- A red you cannot route (the worker is gone) goes to the human with what you tried.
 - When the last checklist line is ticked, the feature is in: tell the human what to try.
 
 ## 7. Restart
 
 Lost your context? Resume from the umbrella issue alone: read its checklist, the open PRs
-(`gh api "repos/{owner}/{repo}/pulls?state=open"`), the latest verdict comment on each head,
-and the plan. Spawn only the phases that have no open PR and no merged one. Also list the
+(`gh api "repos/{owner}/{repo}/pulls?state=open"`), the latest verdict comment on a spec PR's
+head, if the human ran one, and the plan. Spawn only the phases that have no open PR and no merged one. Also list the
 workers still alive (`orca orchestration worker-list --json`, matched by the task
 title `#<n>`) and do not start a second worker on a sub-issue that already has one.

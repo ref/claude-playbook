@@ -1,10 +1,11 @@
 ---
 name: review
-description: Executing review of a pull request by a fresh session: verify by running the gate, probes and mutations, then post one verdict comment. Use when asked to review, verify or approve a PR; the review routine runs it for every PR head.
-argument-hint: <pr-number>
+description: Executing review by a fresh session: verify by running the gate, probes and mutations. A pull request gets one verdict comment; `release` reviews everything merged since the last release and reports in the session. Use when asked to review, verify or approve a PR or a release; the human starts it for spec and gates PRs and before a risky release.
+argument-hint: <pr-number | release>
 ---
 
-**The PR number you were invoked with: #$ARGUMENTS.** Below, `<pr>` is that number. If the
+**Invoked with: `$ARGUMENTS`.** If that is `release`, skip to "Release review" at the end
+of this file; everything before it is the PR review. Otherwise it is the PR number. Below, `<pr>` is that number. If the
 line above reads back as a literal `$ARGUMENTS`, take the number from the request that
 invoked you; nothing else here depends on substitution. `<o>/<r>` is the repository,
 `<sha>` the PR's head sha (full, 40 characters).
@@ -20,8 +21,7 @@ review again.
 
 - You must be a fresh session. If this session did any work on the PR's branch, stop and
   say so.
-- GitHub through `gh api` only (REST). The pull-request and issue subcommands of `gh` use
-  GraphQL, which the cloud proxy blocks. The calls you need:
+- GitHub through `gh api` (REST). The calls you need:
   - the PR: `gh api repos/<o>/<r>/pulls/<pr>` (head sha, base ref, body, title, author)
   - the diff: `gh api -H "Accept: application/vnd.github.diff" repos/<o>/<r>/pulls/<pr>`
   - the files: `gh api repos/<o>/<r>/pulls/<pr>/files --paginate`
@@ -59,8 +59,7 @@ guard whose helper returns the wrong default. Run the evidence and report what y
    say so and move on. A spec or plan PR is the exception: re-run the probes behind each
    claim marked verified, spot-check the claims the implementation will lean on, and treat
    an unlabeled claim about platform behavior as a blocker.
-5. Commands longer than two minutes: run them in the background and poll. A cloud session
-   kills a foreground command after two minutes.
+5. Long commands (a full suite): run them in the background and poll.
 
 ## What to check, in priority order
 
@@ -114,7 +113,7 @@ guard whose helper returns the wrong default. Run the evidence and report what y
 
 ## Not executed
 
-List everything you could not run, and why: a suite that needs infrastructure the cloud
+List everything you could not run, and why: a suite that needs infrastructure this session
 does not have, a check that was still pending, a probe you could not build. Put it in a
 section headed exactly `## Not executed` before the verdict line. An approve that leans on
 CI where this protocol asked for execution is the failure this file exists to catch; if the
@@ -125,8 +124,8 @@ gate itself could not run, withhold the approve.
 Post exactly one comment. A verdict that stayed in the transcript did not happen: the
 human reads the PR, not your session.
 
-Grammar, exact: line 1 is `Reviewed-by: claude/<model>, head <sha>` (the full head sha,
-because `review-verdict` compares it to the PR head); the last line is `VERDICT: approve`
+Grammar, exact: line 1 is `Reviewed-by: <runtime>/<model>, head <sha>` (the full head sha,
+so the human and `/status` can tell which head you reviewed); the last line is `VERDICT: approve`
 or `VERDICT: blocker`; one optional `## Not executed` section sits between them. Nothing
 follows the last line.
 
@@ -137,7 +136,7 @@ Checked: gate green (214 tests), 3 probes and 3 mutations each caught by exactly
 docs list matches the diff. Watch during manual testing: the empty-feed state.
 
 ## Not executed
-- e2e suite: needs a browser the cloud session does not have.
+- e2e suite: needs a browser this session does not have.
 
 VERDICT: approve
 ```
@@ -162,10 +161,8 @@ Re-review after the author pushes: post a new comment whose first line names the
 sha; never edit the old one. Verify every prior blocker against the pushed code, not the
 commit message, and re-run the probes that caught them.
 
-**A new head whose content did not change still needs a comment** (an "Update branch"
-merge, the base merged in, a rebase with an unchanged diff). The `review-verdict` workflow
-runs only when a verdict comment lands, so a head you stay silent about never gets its
-status and the PR cannot be merged. You do not review it again. Check that the patch is the
+**A new head whose content did not change** (an "Update branch" merge, the base merged in,
+a rebase with an unchanged diff) is not reviewed again. Check that the patch is the
 same, for the new head and for the head your latest verdict names (`git fetch origin <that
 sha>` when it is not local):
 
@@ -173,22 +170,49 @@ sha>` when it is not local):
 
 The same id: post that verdict again as a new comment, its first line still naming the sha
 you reviewed and its last line unchanged, with one sentence between them saying which new
-head carries the same patch. The workflow compares the two patches itself and carries the
-verdict to the new head (`approve carried from <sha>`). A different id, or a sha you cannot
+head carries the same patch. A different id, or a sha you cannot
 fetch: review the new head in full.
 
 ## Never
 
 - Push, merge, close, edit the PR or its labels, or approve through the review API: you
   have no right to, and the human's approval is the merge decision.
-- Edit a comment you posted: the `review-verdict` check ignores edited comments (anyone with
-  Write access can edit them). Post a new one.
+- Edit a comment you posted: a verdict is read as it was posted. Post a new one.
 - Ask the human a question. A question you cannot answer from the PR goes into the verdict
   as a blocker.
 - Start services or containers, or install anything outside the frozen-lockfile install.
 
+## Release review
+
+Run by the human, by hand, before a release they judge risky (`/status` flags the risky
+PRs since the last release), in a fresh session on the reviewer's release row of
+`.agents/routing.md`. Code PRs reach the trunk without a reviewer; this is the read they
+did not get. The human is in this session: the report goes to them, not to GitHub.
+
+1. **The range.** The last release is `gh api repos/<o>/<r>/releases/latest --jq
+   .tag_name` (no release yet: the newest tag, `git describe --tags --abbrev=0
+   origin/<trunk>`; no tag either: ask the human where to start). Review
+   `<tag>..origin/<trunk>`. Work on a checkout of `origin/<trunk>` and nothing else:
+   `git rev-parse HEAD` equals `git rev-parse origin/<trunk>`.
+2. **The PRs.** `git log --first-parent --format='%h %s' <tag>..origin/<trunk>`, one squash
+   commit per PR. Mark a PR risky when its files match `AGENTS.md` "Risky paths", or it adds
+   a migration, deletes data, or touches auth, payments or a scheduled job.
+3. **Execute.** Install with a frozen lockfile and run the gate on the trunk head (the same
+   rules as "Verify by executing", `env -u GH_TOKEN` included). For each risky PR: read its
+   diff (`git show <sha>`), run the checklist above (test integrity, two-sided tests,
+   hazards, project rules), and at least one mutation per changed behavior, three where it
+   touches error handling, ordering or concurrency. For the others: read the diff for the
+   hazards of item 7 only. Scratch files in `tmp/`, deleted before you report.
+4. **Across PRs.** What two PRs break together: a migration and the code that reads it, a
+   rename one PR made and another still uses, a destructive migration the previous release's
+   code cannot run against (a rollback swaps the code, not the database).
+5. **Report** in the session: one line per PR (`#<n> <title>: ok` or what you found), then
+   the blockers as a numbered list, each with the PR, `file:line` and one sentence, then
+   `## Not executed`, then the last line `RELEASE: go` or `RELEASE: hold`. Offer to file
+   one issue per blocker; file them only on the human's yes. You never fix, push or run
+   the release.
+
 ## Runtime notes
 
-Cloud: commands over two minutes are killed, so run long suites in the background and poll;
-the GitHub proxy has no GraphQL. Local (an Orca worker or a session you start by hand): the
-same protocol and the same `gh api` calls.
+Any runtime and any model the human picks (a local session, an Orca worker, another
+agent): the same protocol and the same `gh api` calls.

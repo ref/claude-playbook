@@ -24,7 +24,6 @@ const SINGLE_FILE_MAP = {
   'pull_request_template.md': '.github/pull_request_template.md',
   'dependabot.yml': '.github/dependabot.yml',
   'settings.json': '.claude/settings.json',
-  'cloud-session-start.sh': '.agents/cloud-session-start.sh',
   worktreeinclude: '.worktreeinclude',
   'AGENTS.md': 'AGENTS.md',
   'CLAUDE.md': 'CLAUDE.md',
@@ -96,7 +95,6 @@ function isScanned(templatePath) {
 }
 
 // Every skill: frontmatter with a `name:` equal to its directory and a `description:`.
-// Only `status` runs exclusively in local sessions and may call the GraphQL `gh` subcommands.
 function skillProblems(templatePath, text) {
   const match = /^skills\/([^/]+)\/SKILL\.md$/.exec(templatePath);
   if (!match) return [];
@@ -112,9 +110,6 @@ function skillProblems(templatePath, text) {
     if (!/^description: .+/m.test(front[1])) {
       problems.push(`${templatePath}: frontmatter needs a description`);
     }
-  }
-  if (match[1] !== 'status' && /\bgh (pr|issue) /.test(text)) {
-    problems.push(`${templatePath}: use gh api (REST); gh pr and gh issue are GraphQL`);
   }
   return problems;
 }

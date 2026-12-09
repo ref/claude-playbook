@@ -53,41 +53,22 @@ Four touchpoints, and only four: you answer the manager's planning questions, yo
 
 - Your merge click IS the merge decision. Agents never approve and never merge: that is a
   rule in `AGENTS.md`. Merge is squash only, by your button or auto-merge.
-- Three checks must be green: `checks`, `pr-gates`, `review-verdict`. The branch does not
+- Two checks must be green: `checks`, `pr-gates`. A spec or plan PR, and a PR with a
+  `## Gates changed` section, also need a reviewer's approve for the head before you merge;
+  nothing checks that but you. Start it yourself: `/review <n>` in a fresh session on the
+  PR's branch, any model or runtime; the agent's report says when one is due. A code PR has
+  no reviewer; its review is yours to ask for before a release ("Releasing"). The branch does not
   have to be up to date with the base: merge green PRs in a row, no "Update branch" click.
   Auto-merge ("Allow auto-merge" in the repository settings) is your optional click on a
   PR; agents never enable it.
 - After a merge, a red push run on the trunk opens a `master-red` issue and the manager
   fixes it forward; while the trunk is red, no new code PR turns green, and PRs already
   green still merge.
-- **What the `review-verdict` status description tells you**:
-  - `approve for <sha>`: the executing reviewer approved exactly this head.
-  - `approve carried from <sha>`: the head differs from the approved one but its patch
-    against the base is identical (an "Update branch" or a rebase), so the earlier approve
-    stands; you do not need to re-test.
-  - `blocker for <sha>`: the reviewer found something; the author is fixing it.
-  - `no verdict for <sha>; waiting for the reviewer` (yellow, pending): the reviewer has
-    not posted for this head yet; it starts by itself and usually takes a few minutes.
-    Still yellow long after that: see the next section.
-- The reviewer's comment opens with `Reviewed-by: claude/<model>, head <sha>`; read its body
+- The reviewer's comment opens with `Reviewed-by: <runtime>/<model>, head <sha>` and ends
+  with `VERDICT: approve` or `VERDICT: blocker` (pass a blocker back to the author); read its body
   for the `## Not executed` list: whatever the reviewer could not run is yours to weigh.
 - Never merge without green checks on the latest commit. The ruleset enforces it on the
   trunk.
-
-## When a verdict never lands
-
-The reviewer starts by itself on every PR head. If `review-verdict` still reads
-`no verdict for <sha>` after a reasonable wait (the routine is a research preview and a
-green routine run does not prove a verdict was written):
-
-1. Look at the PR's comments for a verdict from a login listed in `REVIEWER_LOGINS`. A
-   comment from anybody else, an edited one, or one not shaped as the grammar requires,
-   does not count.
-2. Run `/review <n>` yourself in a fresh local session on the PR's head commit (in Orca, a
-   new worktree from the PR's branch; never on the trunk). It posts the verdict as a comment (under
-   your own login, which must then be in `REVIEWER_LOGINS`); the status re-evaluates on its
-   own.
-3. If it keeps failing, look at the routine's run history on claude.ai.
 
 ## Features that take several PRs
 
@@ -127,12 +108,11 @@ can do the other's job:
 
 ## CI shape (what runs, and what it bills)
 
-- Three required checks: **CI** (`checks`: gitleaks, format, lint, knip, type-check, the
+- Two required checks: **CI** (`checks`: gitleaks, format, lint, knip, type-check, the
   playbook script tests, build and the test suite, about two minutes), **pr-gates** (one
   workflow, three steps: pr-hygiene — title, issue link, template sections —,
   test-integrity — deleted, skipped or weakened tests must be declared — and gates-changed
-  — a PR touching a protected path needs a non-empty `## Gates changed` section) and
-  **review-verdict** (a commit status set from the reviewer's comment). Everything inside
+  — a PR touching a protected path needs a non-empty `## Gates changed` section). Everything inside
   `checks` is a STEP, not a job of its own: GitHub bills per job rounded up to the minute.
   Where a release workflow runs the build and the browser smoke ("Releasing"), the Build
   step leaves `checks`.
@@ -140,12 +120,9 @@ can do the other's job:
   two green PRs make together shows up at once. If it fails, a second job opens an issue
   labelled `master-red` (one open at a time); the fix is a PR that closes it. The label
   must exist (`gh label create master-red --color B60205`).
-- **pr-gates and review-verdict run the trunk's copy** of their workflow and of
-  `.agents/scripts/` (`pull_request_target`, `issue_comment`), never the PR's. A PR that
+- **pr-gates runs the trunk's copy** of its workflow and of `.agents/scripts/`
+  (`pull_request_target`), never the PR's. A PR that
   changes one of those scripts is checked by the old one until it merges.
-- **review-verdict runs only when a verdict comment lands**, never on a push. A head the
-  reviewer has not posted for shows the status as "Expected" and cannot be merged; that is
-  the lock, not a stuck run.
 - **Feature merge** runs after a merge, not before: it ticks the umbrella line of every
   sub-issue the merged PR closes. It is never a required check.
 - **A doc-only PR runs `checks` in about a minute, on purpose.** The job always starts on
@@ -169,7 +146,7 @@ and a ticked-but-unsaved checkbox is visually identical to a saved one:
 
     gh api repos/{owner}/{repo}/rulesets
 
-The configuration, kept here so it can be rebuilt (section 4 of the playbook's SETUP page
+The configuration, kept here so it can be rebuilt (section 3 of the playbook's SETUP page
 has the form, field by field):
 
 - Name `protect-default`, Enforcement status **Active**, Bypass list **empty**.
@@ -180,14 +157,14 @@ has the form, field by field):
   `strict_required_status_checks_policy` is `false` in the ruleset dump).
 - Repository settings → General → Pull Requests → **Allow auto-merge** ticked (verify
   `gh api repos/{owner}/{repo} --jq .allow_auto_merge` prints `true`).
-- Three required checks, copied verbatim; they are matched as literal strings:
+- Two required checks, copied verbatim; they are matched as literal strings:
 
       checks
       pr-gates
-      review-verdict
 
-- Repository variable `REVIEWER_LOGINS`: the login(s) the reviewer's verdict comments
-  appear under (Settings → Secrets and variables → Actions → Variables).
+  A ruleset from before this change may still list `review-verdict`; remove it, or every
+  PR waits on "Expected" forever.
+
 - Settings → Billing → Budgets: an Actions budget that does **not** stop usage, so a month
   over the included minutes never stops CI.
 
@@ -211,6 +188,13 @@ own command to run it here.
 A merge to the trunk deploys nothing. You decide when the trunk goes to production: GitHub →
 Actions → **Release** → Run workflow on the trunk (leave `version` empty), or
 `gh workflow run release.yml --ref <trunk>`. Agents never press it.
+
+**Before you press it**: run `/status`. It lists the PRs merged since the last release and
+flags the risky ones (`AGENTS.md` "Risky paths", a migration, deleted data). With one
+flagged, run `/review release` in a fresh session on the release-review row of
+`.agents/routing.md` and release only on `RELEASE: go`; a `hold` lists what to fix first.
+Nothing flagged: release without it. Code PRs reached the trunk without a reviewer, so this
+is the one read they get.
 
 - **What it does**: verifies exactly that commit (the whole gate, plus what only a release
   needs), builds the image once, starts it and runs the smoke against it, pushes the image
@@ -258,7 +242,7 @@ Actions → **Release** → Run workflow on the trunk (leave `version` empty), o
 ## Emergency overrides (yours alone — agents may never use them)
 
 - `ALLOW_DIRECT_PUSH=1 git push …`: a direct push to the trunk past the local hook. The
-  ruleset still applies to you unless you put yourself on its bypass list (SETUP section 4).
+  ruleset still applies to you unless you put yourself on its bypass list (SETUP section 3).
   Prefer a PR.
 - `SKIP_PUSH_GATE=1 git push …`: skip the local static gate.
 - Changing a protected path (workflows, `.githooks`, `.agents`, `AGENTS.md`, `CLAUDE.md`,
@@ -277,11 +261,8 @@ Actions → **Release** → Run workflow on the trunk (leave `version` empty), o
 | `pr-gates` red on the hygiene step | The title, the issue link or a template section is missing or empty; the author edits the body and it re-runs |
 | `pr-gates` red on the integrity step | The diff deletes or skips a test, or removes assertions, and `## Tests changed` does not say why. The author declares it (or restores the test); you decide whether the reason is good |
 | `pr-gates` red on the gates-changed step | The PR changes a protected path (a workflow, a hook, `.agents/`, `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, or what `.agents/scripts/gates-changed/protected.json` adds) and has no non-empty `## Gates changed` section. The author explains the change there; you review it with particular care |
-| `review-verdict` shows "Expected" and nothing else | The reviewer has not posted for this head yet; the status appears with the verdict. Long after that: see "When a verdict never lands" |
-| `review-verdict` missing or `no verdict for <sha>` | See "When a verdict never lands" |
-| `review-verdict` says `repository variable REVIEWER_LOGINS is not set` | Set the repository variable `REVIEWER_LOGINS` (see "Branch protection") |
+| A code PR shows `review-verdict` as "Expected" and cannot merge | The ruleset still requires `review-verdict` from before the automatic reviewer was removed: remove it from the required checks ("Branch protection") |
 | A merged sub-PR left its issue open or its umbrella line unticked | Open the Feature merge run on that PR: the body had no `Closes #N`, or the umbrella line is not in the `- [ ] #N` form. Fix the line by hand this once |
-| A DB-backed test fails in a cloud session with "connection refused" | The database runs only while a session does: the SessionStart hook (`.agents/cloud-session-start.sh`) starts it. Run `service postgresql start` and rerun. Node and pnpm come from the environment's setup script (`/tmp/setup.log` in the session shows what it did) |
 | The approve you see was for another sha | `approve carried from <sha>` means identical content; anything else needs a fresh verdict, so wait for the reviewer or run `/review <n>` |
 ## Verified
 

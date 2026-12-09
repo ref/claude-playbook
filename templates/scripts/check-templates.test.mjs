@@ -43,7 +43,7 @@ test('brokenRefs accepts directories and ignores globs, placeholders and sentenc
 test('installedPath maps template files to their installed locations', () => {
   const cases = {
     'skills/review/SKILL.md': '.agents/skills/review/SKILL.md',
-    'scripts/review-verdict/verdict.mjs': '.agents/scripts/review-verdict/verdict.mjs',
+    'scripts/pr-wait/wait.mjs': '.agents/scripts/pr-wait/wait.mjs',
     'scripts/ci-scope/scope.mjs': '.agents/scripts/ci-scope/scope.mjs',
     'scripts/gates-changed/protected.json': '.agents/scripts/gates-changed/protected.json',
     'agents/routing.md': '.agents/routing.md',
@@ -55,7 +55,6 @@ test('installedPath maps template files to their installed locations', () => {
     'pull_request_template.md': '.github/pull_request_template.md',
     'dependabot.yml': '.github/dependabot.yml',
     'settings.json': '.claude/settings.json',
-    'cloud-session-start.sh': '.agents/cloud-session-start.sh',
     worktreeinclude: '.worktreeinclude',
     'AGENTS.md': 'AGENTS.md',
     'CLAUDE.md': 'CLAUDE.md',
@@ -64,7 +63,7 @@ test('installedPath maps template files to their installed locations', () => {
 });
 
 test('installedPath is null for files that stay in this repository', () => {
-  for (const p of ['scripts/smoke.test.mjs', 'scripts/check-templates.mjs', 'scripts/check-templates.test.mjs', 'cloud-setup.sh']) {
+  for (const p of ['scripts/smoke.test.mjs', 'scripts/check-templates.mjs', 'scripts/check-templates.test.mjs', 'notes.sh']) {
     assert.equal(installedPath(p), null, p);
   }
 });
@@ -111,16 +110,6 @@ test('scanTemplates requires skill frontmatter whose name matches the directory'
   assert.match(problems, /skills\/b\/SKILL\.md: .*name/);
   assert.match(problems, /skills\/c\/SKILL\.md: .*description/);
   assert.match(problems, /skills\/d\/SKILL\.md: .*frontmatter/);
-});
-
-test('scanTemplates keeps GraphQL gh subcommands out of every skill but status', () => {
-  const dir = fixture({
-    'skills/ship/SKILL.md': `${goodSkill('ship')}\nrun gh pr create\n`,
-    'skills/status/SKILL.md': `${goodSkill('status')}\nrun gh pr list\n`,
-  });
-  const problems = scanTemplates(dir).join('\n');
-  assert.match(problems, /skills\/ship\/SKILL\.md: .*gh api/);
-  assert.doesNotMatch(problems, /skills\/status/);
 });
 
 test('CLI exits 1 on a broken template tree and 0 on the repository', () => {

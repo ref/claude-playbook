@@ -1,25 +1,19 @@
 // Waits on one pull request head and reports the first decisive outcome: `red` as soon as
-// any check or status fails (a reviewer blocker included), `green` once every required
-// check passed, `timeout` when the wait outlives its limit. The `ship` skill runs it in the
-// background after every push and acts on the one JSON line it prints. REST only
-// (`gh api`), so it works in cloud sessions, where the proxy blocks GraphQL.
+// any check or status fails, `green` once every required check passed, `timeout` when the
+// wait outlives its limit. The `ship` skill runs it in the background after every push and
+// acts on the one JSON line it prints.
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-// The three merge gates of AGENTS.md "Getting to the trunk".
-export const REQUIRED = ['checks', 'pr-gates', 'review-verdict'];
+// The two merge gates of AGENTS.md "Getting to the trunk".
+export const REQUIRED = ['checks', 'pr-gates'];
 
 const FAILED = new Set(['failure', 'timed_out', 'startup_failure', 'action_required']);
 const PASSED = new Set(['success', 'neutral', 'skipped']);
 
-// review-verdict marks a head nobody has reviewed yet `pending`, or `failure` with this
-// description in older copies of the workflow: either way the reviewer is still to come.
-const NO_VERDICT_RE = /^no verdict for /;
-const BLOCKER_RE = /^blocker for /;
-
 // checkRuns: the head's check runs (REST shape). statuses: the latest status per context,
 // as the combined-status endpoint returns them.
-export function classify({ checkRuns, statuses, required = REQUIRED }) {
+export function classify({ checkRuns, statuses }) {
   // A re-run is a new check run with the same name; only the latest one counts.
   const latest = new Map();
   for (const run of checkRuns) {
@@ -42,13 +36,9 @@ export function classify({ checkRuns, statuses, required = REQUIRED }) {
       continue;
     }
     if (status.state !== 'failure' && status.state !== 'error') continue;
-    const description = status.description ?? '';
-    const isVerdict = status.context === 'review-verdict';
-    if (isVerdict && NO_VERDICT_RE.test(description)) continue;
-    const kind = isVerdict && BLOCKER_RE.test(description) ? 'blocker' : 'status';
-    failed.push({ name: status.context, kind, description, url: status.target_url ?? '' });
+    failed.push({ name: status.context, kind: 'status', description: status.description ?? '', url: status.target_url ?? '' });
   }
-  const pending = required.filter((name) => !passed.has(name));
+  const pending = REQUIRED.filter((name) => !passed.has(name));
   const outcome = failed.length > 0 ? 'red' : pending.length === 0 ? 'green' : 'pending';
   return { outcome, failed, pending };
 }

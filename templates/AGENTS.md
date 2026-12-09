@@ -3,7 +3,8 @@
 Trunk-based: `{{DEFAULT_BRANCH}}` is the only branch that reaches users (a release is cut
 from it, or it deploys), and every change lands on it through a PR that the HUMAN approves
 and merges (squash). A feature too big for one PR lands on it phase by phase. The human
-does not read diffs: quality is enforced by CI, an executing review by a fresh session, and
+does not read diffs: quality is enforced by CI, the author breaking their own code to prove
+the tests, an executing review of every spec and of a risky release by a fresh session, and
 the rules below. This file is the workflow; rules about one area of the product live in
 `docs/rules/<topic>.md` ("Project rules") and are read by the task that touches that area.
 
@@ -61,8 +62,8 @@ The cycle:
   alternatives; the plan decomposes them into phases, each sized to one PR, written for an
   engineer with zero context. Never delegated.
 - **The artifacts are committed**: `docs/specs/YYYY-MM-DD-<topic>-design.md` and
-  `docs/plans/YYYY-MM-DD-<topic>.md`, in one docs-only PR with `Refs #<seed>`. A spec gets
-  the same review as code; spec errors are the expensive ones.
+  `docs/plans/YYYY-MM-DD-<topic>.md`, in one docs-only PR with `Refs #<seed>`. A spec PR
+  is reviewed before its merge (code PRs are not); spec errors are the expensive ones.
 - **The plan's phases become sub-issues**, one per future PR, each `Refs #<umbrella>`. The
   seed becomes the umbrella: its body a checklist, one line per sub-issue in exactly the
   form `- [ ] #<n> — <title>` (the merge workflow ticks the line by that number). The docs
@@ -96,12 +97,11 @@ The cycle:
   and cut a new one.
 - Rebase onto `origin/{{DEFAULT_BRANCH}}` before opening a PR. Once the branch is pushed
   with an open PR, bring the trunk in by MERGE (`git merge origin/{{DEFAULT_BRANCH}}`),
-  never a rebase: a rebase needs a force push, which is on the "Never" list, and the
-  reviewer's approve carries across a trunk-only update. Nothing requires the branch to be up to date before the merge ("Require
+  never a rebase: a rebase needs a force push, which is on the "Never" list. Nothing requires the branch to be up to date before the merge ("Require
   branches to be up to date" is off), so a green PR is merged as it stands; the trunk's own
   `checks` run catches what two PRs break together.
 - **Acceptance is serial even when the work is not**: when three or more open PRs are READY
-  to merge (all three checks green), start no new task until the queue drains. Ready,
+  to merge (both checks green), start no new task until the queue drains. Ready,
   deliberately, not open.
 
 ## Magnet files (one in-flight branch at a time)
@@ -111,11 +111,20 @@ the open PRs for overlap yourself (`gh api "repos/{owner}/{repo}/pulls?state=ope
 their files). On overlap, **stop and ask the human who goes first.**
 
 - `.github/workflows/ci.yml`: Dependabot bumps its actions on a schedule nobody controls;
-  that is why `pr-gates` and `review-verdict` live in separate workflows.
+  that is why `pr-gates` lives in its own workflow.
 - Add the rest as collisions actually happen.
 
 Lockfile conflicts: never resolve by hand. Resolve the manifest, reinstall, and let the
 package manager rebuild the lockfile.
+
+## Risky paths (review before a release)
+
+Code PRs reach the trunk without a reviewer. Before a release, `/status` flags the merged
+PRs that touch these paths (and any that add a migration or delete data); with one flagged,
+the human runs `/review release` in a fresh session first.
+
+- _(add the project's own: the migrations directory, auth, payments, scheduled jobs, data
+  deletion scripts)_
 
 ## Shared mutable state (one schema branch at a time) — optional
 
@@ -138,17 +147,19 @@ share ONE dev database:
 ## Getting to the trunk
 
 - **`ship`** (`.agents/skills/ship/SKILL.md`) executes this section: refuse on the trunk or
-  a dirty tree, rebase onto the trunk, gate, pre-review, push, PR. This section is
+  a dirty tree, rebase onto the trunk, gate, prove the tests, pre-review, push, PR. This section is
   canonical: on drift it wins and the skill file is the bug.
 - Run the full gate before pushing (format with the formatter, never by hand):
 
       pnpm run format:check && pnpm run type-check && pnpm run lint && pnpm run knip && pnpm run build && pnpm test
 
+- **Prove the tests**: break every branch of logic the diff adds or changes and see a test
+  fail, then revert (`ship` step 3). A code PR gets no reviewer; a mutation that leaves the
+  suite green is a missing test, written before the PR.
 - **Pre-review**: before opening the PR, run `/code-review` on your own diff and fix what
-  it finds. It is the same-family pre-gate; the real review is the executing reviewer's.
+  it finds. It is the only read of a code PR before the merge besides CI.
 - Open the PR against the trunk through the REST API (`gh api repos/{owner}/{repo}/pulls`),
-  never a draft. **In a cloud session every GitHub call is `gh api`**: the proxy blocks
-  GraphQL, so the pull-request and issue subcommands of `gh` fail there.
+  never a draft.
 - The PR title becomes the squash-commit title: a conventional commit.
 - Fill the PR template honestly, every section (the template has the details):
   `## What changed`, `## How to test by hand` (the only section the human reads before
@@ -161,10 +172,11 @@ share ONE dev database:
 - Every PR body links its issue: `Closes #N`, `Refs #N` for an umbrella that stays open
   (a spec PR, a sub-PR that leaves its umbrella open), or `No issue` only when there
   genuinely is none.
-- **Three checks gate the merge**: `checks` (the short run: gitleaks, format, lint, knip,
-  types, the tests; it also runs on every code push to `{{DEFAULT_BRANCH}}`), `pr-gates`
-  (the PR's title, body, test integrity and gates changed) and `review-verdict`, plus the
-  human's approving review. Agents never merge, never push to `{{DEFAULT_BRANCH}}`, never
+- **Two checks gate every merge**: `checks` (the short run: gitleaks, format, lint, knip,
+  types, the tests; it also runs on every code push to `{{DEFAULT_BRANCH}}`) and `pr-gates`
+  (the PR's title, body, test integrity and gates changed), plus the human's approving
+  review. A spec or plan PR and a PR with `## Gates changed` also need a reviewer's approve
+  before the merge ("Reviewer protocol"); GitHub does not enforce it. Agents never merge, never push to `{{DEFAULT_BRANCH}}`, never
   rewrite its history. Required checks are matched as literal strings, so **renaming a CI
   job detaches the lock silently**, or wedges every PR: rename one and the ruleset
   (`docs/RUNBOOK.md` "Branch protection") change in the same breath.
@@ -185,8 +197,8 @@ share ONE dev database:
 ## After the PR is open (wait, fix, report)
 
 The human does not watch GitHub. After every push to an open PR, the one that opened it
-included, the author waits for the checks and the reviewer and acts on the outcome; `ship`
-step 6 executes this.
+included, the author waits for the checks and acts on the outcome; `ship` step 6 executes
+this.
 
 - **Wait in the background** with `.agents/scripts/pr-wait/wait.mjs`: it polls GitHub and
   ends on the first decisive outcome, `red` the moment anything fails.
@@ -197,8 +209,8 @@ step 6 executes this.
   into the branch, push and wait again: a re-run would test the same broken merge. The
   open `master-red` issue is not the signal; it can outlive its red.
 - **`red` with the trunk green → fix it yourself**, gate, push, wait again: a failed check
-  from its log, a reviewer `blocker` from the numbered list in the verdict comment on that
-  head. Every rule of this file still holds; a red is never fixed by weakening a test or a
+  from its log. A reviewer's `blocker` (spec and gates PRs) is fixed the same way, from the
+  numbered list in its verdict comment. Every rule of this file still holds; a red is never fixed by weakening a test or a
   gate.
 - **At most three fix rounds per PR**, failed checks and blockers counted together. Red
   after the third → stop and call the human.
@@ -208,8 +220,7 @@ step 6 executes this.
 - **`green` → call the human: the PR is ready to merge** (or merged, when the human
   enabled auto-merge; `ship` step 6 says how to tell). Green is still not permission to
   merge.
-- **Anything else** (`timeout`: nothing decided in 30 minutes, usually a reviewer that
-  never came; `moved`, `closed`, `error`) → call the human with what the wait printed.
+- **Anything else** (`timeout`: nothing decided in 30 minutes; `moved`, `closed`, `error`) → call the human with what the wait printed.
 - **Calling the human** is a message in your session and, in an Orca worktree, the unread
   dot and a caption on the workspace card (the command is in `ship`).
 
@@ -230,15 +241,18 @@ step 6 executes this.
 
 - The protocol lives in `.agents/skills/review/SKILL.md`; `.claude/skills/review` is a
   symlink to it.
-- Every PR head gets an independent review by a fresh Claude session, never the authoring
-  one, that VERIFIES BY EXECUTING: the gate, throwaway probe tests (gitignored, deleted
-  before the verdict), mutation runs. It reports as one comment on the PR: first line
-  `Reviewed-by: claude/<model>, head <sha>`, an optional `## Not executed` section listing
-  what it could not run, last line `VERDICT: approve` or `VERDICT: blocker`.
-- The `review-verdict` check passes only for an approve naming the PR head (or an earlier
-  head with an identical patch), written by a login listed in the repository variable
-  `REVIEWER_LOGINS`, not edited afterwards. A verdict that stayed in
-  a transcript did not happen.
+- The reviewer runs before the merge on every spec or plan PR and every PR with a
+  `## Gates changed` section, and on the trunk before a release the human judges risky
+  (`/review release`; see "Risky paths"). The human starts it, in a fresh session on any
+  model or runtime; nothing starts it automatically. Other PRs get none: CI, `pr-gates` and
+  the author's mutations stand in.
+- The reviewer is a fresh session, never the authoring one, that VERIFIES BY EXECUTING: the
+  gate, throwaway probe tests (gitignored, deleted before the verdict), mutation runs. On a
+  PR it reports as one comment: first line `Reviewed-by: <runtime>/<model>, head <sha>`, an
+  optional `## Not executed` section listing what it could not run, last line
+  `VERDICT: approve` or `VERDICT: blocker`.
+- No check reads the verdict: the human does, before the merge. A verdict that stayed in a
+  transcript did not happen.
 - The reviewer never pushes, never merges, never asks the human: a question goes into the
   verdict as a blocker. The author fixes blockers; then a new verdict names the new head.
 
@@ -251,20 +265,6 @@ The current names and effort levels are in `.agents/routing.md`. The invariants:
 - Subagents are named explicitly on a cheap tier, never inherited from their parent.
 - The reviewer is never the authoring session: a fresh context and verification by
   execution are what make a review worth having.
-
-## Cloud sessions
-
-- Commit as you go and push at natural points: a paused sandbox can lose uncommitted work.
-- Commands time out at two minutes in the foreground; run long suites in the background and
-  poll for the result.
-- GitHub: REST through `gh api` only. No GraphQL.
-- Node and pnpm come from the environment's setup script. There is no Docker daemon; the
-  database is the pre-installed PostgreSQL, started in every session by the SessionStart
-  hook (`.agents/cloud-session-start.sh`). A DB-backed test that fails with "connection
-  refused" means the server is down: run `service postgresql start`, then rerun. A suite
-  whose service is missing fails, it does not skip, and the failure is reported.
-- Skills and rules are repository files, read from `AGENTS.md` and `.agents/`; nothing
-  outside the repository (plugins, `~/.claude`) is available.
 
 ## After a merge
 

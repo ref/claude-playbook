@@ -5,19 +5,8 @@
     "sessionUrl": false
   },
   "permissions": {
-    "allow": ["Bash(node .agents/scripts/pr-wait/wait.mjs:*)"]
-  },
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "test -f .agents/cloud-session-start.sh && sh .agents/cloud-session-start.sh || true",
-            "timeout": 30
-          }
-        ]
-      }
+    "allow": [
+      "Bash(node .agents/scripts/pr-wait/wait.mjs:*)"
     ]
   }
 }

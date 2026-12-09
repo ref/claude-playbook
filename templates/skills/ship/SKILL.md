@@ -1,17 +1,16 @@
 ---
 name: ship
-description: Take a finished task branch to a pull request: rebase onto the trunk, run the full gate, run the pre-review, push, open the PR through the REST API with the evidence sections filled, then wait for the checks and the reviewer, fix what goes red and tell the human when it is ready. Use when asked to ship, push or open a PR for the current branch.
+description: Take a finished task branch to a pull request: rebase onto the trunk, run the full gate, break the new logic to prove the tests catch it, run the pre-review, push, open the PR through the REST API with the evidence sections filled, then wait for the checks, fix what goes red and tell the human when it is ready. Use when asked to ship, push or open a PR for the current branch.
 ---
 
-You are shipping the current branch: bring it up to date with the trunk, run the gate, run
-the pre-review, push, open the PR, then wait for the checks and the reviewer and act on
+You are shipping the current branch: bring it up to date with the trunk, run the gate,
+prove the tests, run the pre-review, push, open the PR, then wait for the checks and act on
 the outcome. Run this when the work is done and committed.
 
 **`AGENTS.md` "Getting to the trunk" is canonical**: it defines this ritual and this file
 executes it. Where they disagree, `AGENTS.md` wins and this file is the bug. A red step
-stops the ship; it is never skipped. Every GitHub call is `gh api` (REST): this skill runs
-in cloud sessions, where the GraphQL proxy is blocked, and a draft PR cannot be marked
-ready without GraphQL, so there are no draft PRs.
+stops the ship; it is never skipped. Every GitHub call is `gh api` (REST), and there are
+no draft PRs.
 
 Find the trunk, the base of every PR:
 
@@ -33,8 +32,7 @@ A branch with no PR yet rebases:
 
 A branch that is already pushed with an open PR
 (`gh api "repos/{owner}/{repo}/pulls?head=<owner>:<branch>"`) merges the trunk in instead (a
-rebase would need a force push, which is forbidden to you; the reviewer's approve carries
-across a trunk-only update):
+rebase would need a force push, which is forbidden to you):
 
     git fetch origin --prune
     git merge origin/<trunk>
@@ -42,17 +40,25 @@ across a trunk-only update):
 Resolve conflicts honestly, per file. A lockfile is never resolved by hand: resolve the
 manifest, then reinstall and let the package manager rebuild the lockfile.
 
-## 3. Run the full gate
+## 3. Run the full gate, then prove the tests
 
 Exactly as `AGENTS.md` defines it. Red is a stop: fix the code. Never delete, skip, weaken
 or mock away a test to get green; fix formatting with the formatter. If you must change a
 test, declare it under `## Tests changed` in step 5.
 
+Then break your own code. A code PR gets no reviewer, and a test that stays green when the
+new logic is broken pins nothing. For every branch of logic the diff adds or changes (a
+condition, a filter, an ordering, a fallback, a query clause), break it the way a plausible
+bug would, run the tests that cover it and see one fail, then revert at once. Break it
+three ways where the diff touches error handling, ordering or concurrency. A mutation that
+leaves every test green is a missing test: write it, see it fail on the mutation, keep it.
+`git status` must be as clean afterwards as before. Not for docs, config or a pure
+deletion: say so in `## Evidence` instead.
+
 ## 4. Pre-review, then push
 
 Run `/code-review` on your own diff and fix what it finds; the PR body's `## Evidence`
-carries its summary. Commit as you go: a cloud session that pauses can lose uncommitted
-work. Then:
+carries its summary. Then:
 
     git push -u origin <branch>
 
@@ -72,15 +78,16 @@ If a PR already exists for this branch, the push updated it: do not open a secon
 `pr-gates` fails anything else.
 
 **Body:** write these, do not just fill them. `pr-gates` tests them for presence; the
-reviewer tests them for truth.
+human and any reviewer read them for truth.
 
 - **Issue link:** `Closes #<n>`, `Refs #<n>` for an umbrella that stays open, or `No issue`.
   Exactly one kind.
 - **`## What changed`:** three lines.
 - **`## How to test by hand`:** at most five concrete steps, where to go, what to click,
   what must happen; the only section the human reads before testing.
-- **`## Evidence`:** the gate's final lines, the tests added by name, the pre-review's
-  summary. Real output, never a claim. A screenshot only when one is cheap with tooling the
+- **`## Evidence`:** the gate's final lines, the tests added by name, each mutation of
+  step 3 with the test that caught it (`removed the guest filter → "lists only mains"
+  failed`), the pre-review's summary. Real output, never a claim. A screenshot only when one is cheap with tooling the
   project already has; otherwise `## How to test by hand` is the evidence for UI. Never set
   up a browser or screenshot pipeline for a PR.
 - **`## Tests changed`:** `none`, or every deleted, skipped or weakened test with the
@@ -98,7 +105,7 @@ If the diff touches something `AGENTS.md` flags as one-branch-at-a-time (a schem
 generated artifact), say so and confirm the generated artifact is in this PR. If test-first
 did not apply (docs, config, pure deletion), say so outright.
 
-## 6. Wait for the checks and the reviewer, then report
+## 6. Wait for the checks, then report
 
 `AGENTS.md` "After the PR is open" is canonical for this step. After every push to the PR
 (the one that opened it, and every fix push after it), start the wait in the background
@@ -107,6 +114,13 @@ with the sha you just pushed (`git rev-parse HEAD`) written out literally, so th
 matches its allow rule and never stalls on a permission prompt:
 
     node .agents/scripts/pr-wait/wait.mjs --pr <n> --sha <pushed sha>
+
+**A spec or plan PR** (every changed file under `docs/specs/` or `docs/plans/`) and **a
+gates PR** (one with a `## Gates changed` section) are the two kinds a reviewer reads
+before the merge. Nothing starts that reviewer automatically: on `green`, the report to the
+human says so (below), and the human runs `/review <n>` in a fresh session. A blocker the
+human passes back is fixed like a failed check, and counts as a fix round. Any other PR
+gets no reviewer; the human runs one by hand before a risky release.
 
 You are woken when it ends. Its last line is one JSON object; act on `outcome`:
 
@@ -130,23 +144,19 @@ You are woken when it ends. Its last line is one JSON object; act on `outcome`:
     (`gh api repos/{owner}/{repo}/actions/jobs/<job id>/logs --allow-escape-sequences > <scratch file>`,
     the job id is the last number of `url`; a log runs to hundreds of KB), read its
     `##[error]` lines and its end, fix the code.
-  - `kind: blocker`: read the newest verdict comment whose first line names this head
-    (`gh api "repos/{owner}/{repo}/issues/<n>/comments?per_page=100"`), fix its numbered
-    list.
   - `kind: status`, or a check that failed before running any of your code: a gate's own
     error, not yours to fix. Call the human.
-  - A blocker that asks a question only the human can answer: call the human.
 
   Then gate (step 3), commit, push, and start the wait again. Count the rounds: after the
   third fix push, a further `red` is not fixed; call the human with what is still red.
 - **`green`**: call the human. Report `PR #<n> merged` when the human enabled auto-merge and
   the PR is merged (`gh api repos/{owner}/{repo}/pulls/<n> --jq .merged` prints `true`), else
-  `PR #<n> ready to merge`. A merge deploys nothing where the project releases by hand, so
+  `PR #<n> ready to merge`; on a spec or gates PR, `PR #<n> green, needs your review before
+  the merge: /review <n> in a fresh session`. A merge deploys nothing where the project releases by hand, so
   the report never says "deployed". You never merge, never approve, never enable
   auto-merge: that is the human's optional click.
 - **`timeout`**, **`moved`**, **`closed`**, **`error`**: call the human with the JSON line.
-  `timeout` means nothing decided in 30 minutes; `pending` names what never came,
-  usually `review-verdict` (a reviewer that did not run).
+  `timeout` means nothing decided in 30 minutes; `pending` names what never came.
 
 **Calling the human**: one line in your session (the PR number, the outcome, what they
 need to do), and, when `ORCA_CLI_COMMAND` is set (an Orca worktree), the unread dot and a
@@ -154,8 +164,7 @@ caption on the workspace card:
 
     "$ORCA_CLI_COMMAND" worktree set --worktree active --unread --comment "PR #<n>: <ready to merge | needs you: what>" --json
 
-A failed Orca call is not an error to report. In a cloud session there is no Orca: the
-message is the report.
+A failed Orca call is not an error to report: the message is the report.
 
 When you were started by a manager (`do`), the reply to it is the same one line, sent when
 the wait ends green or needs the human.
