@@ -173,9 +173,12 @@ never skipped.
 
 ## Project rules (read on demand)
 
-Rules about one area of the product live in `docs/rules/<topic>.md`, read by the task that
-touches that area and by the reviewer; each is a blocker there, not advice. The map, one
-line per file:
+Rules about one area of the product live in `docs/rules/<topic>.md`; each is a blocker
+there, not advice. A rules file opens with `paths:` frontmatter (the globs of its area) and
+has a relative symlink in `.claude/rules/`, so Claude Code loads it by itself when a
+session reads a matching file. Read it yourself before touching the area anyway, and as the
+reviewer for what the diff touches: another runtime, or a diff read through `gh api`, loads
+nothing. The map, one line per file:
 
 - _(empty — add `- \`docs/rules/<topic>.md\` — read before touching <area>` lines as rules
   accumulate; `playbook-compact` moves a grown section of this file into one)_

@@ -47,7 +47,10 @@ exists to interrogate.
   workflow (how work moves: branches, PRs, gates, review, routing) and a pointer map; a
   section of rules about one area of the product (the database, the frontend, email, a
   worker) moves whole into `docs/rules/<topic>.md`, read on demand by the task that touches
-  that area, with one line in the map saying when to read it. Moving is not losing: the
+  that area, with one line in the map saying when to read it. The file opens with `paths:`
+  frontmatter listing its area's globs (`---`, `paths:`, `  - "src/db/**"`, `---`), and
+  gets a relative symlink `.claude/rules/<topic>.md` → `../../docs/rules/<topic>.md`, so
+  Claude Code loads it when a session reads a matching file. Moving is not losing: the
   reviewer reads the rules file the map names for what the diff touches. A rule that every
   session needs before it reads a line of code (a Never line, a gate) stays.
 - **`docs/RUNBOOK.md`.** Recipes only, and only non-derivable ones (the knife above).

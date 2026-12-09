@@ -84,7 +84,8 @@ Also write:
 - `docs/rules/` is where project rules go (`AGENTS.md` "Project rules"): create nothing
   there now; when the project's existing `AGENTS.md` or `CLAUDE.md` carries sections of
   rules about one area of the product, offer to move each into `docs/rules/<topic>.md` with
-  a line in the pointer map, under Rule 0.
+  a line in the pointer map, `paths:` frontmatter and its `.claude/rules/` symlink
+  (`AGENTS.md` "Project rules"), under Rule 0.
 - `.agents/playbook.lock`:
 
       # claude-playbook sync state — machine-written by the playbook-update and
