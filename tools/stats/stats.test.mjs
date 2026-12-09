@@ -63,3 +63,10 @@ test('assignReleases picks the first release after the merge, and summarize grou
   assert.deepEqual(s.prsPerRelease, { v1: 1, v2: 1 });
   assert.equal(s.unreleased, 1);
 });
+
+test('parseVerdict reads a reviewer name with spaces and a verdict line with a summary', () => {
+  const v = parseVerdict('Reviewed-by: Antigravity / Gemini 3.8 Flash, head ef76cbd\n\nVERDICT: approve — spec and plan\n\n1. checked');
+  assert.equal(v.model, 'Antigravity / Gemini 3.8 Flash');
+  assert.equal(v.sha, 'ef76cbd');
+  assert.equal(v.verdict, 'approve');
+});

@@ -14,8 +14,8 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-const VERDICT_HEAD = /^Reviewed-by:\s*(\S+?),\s*head\s+([0-9a-f]{7,40})/;
-const VERDICT_LINE = /^VERDICT:\s*(approve|blocker)\s*$/;
+const VERDICT_HEAD = /^Reviewed-by:\s*(.+?),\s*head\s+([0-9a-f]{7,40})/;
+const VERDICT_LINE = /^VERDICT:\s*(approve|blocker)\b/;
 const NUMBERED_ITEM = /^\s*\d+\.\s+\S/;
 const DOCS_PATH = /(^docs\/|\.md$)/;
 
