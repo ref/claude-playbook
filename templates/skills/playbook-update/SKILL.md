@@ -39,7 +39,7 @@ like every other kept-identical file.
 If `git -C <tmpdir> rev-parse HEAD` equals the lock's `commit`: report `up to date at <sha>`,
 still run step 5's diff of the project-owned files against the current templates (the lock
 can say `up to date` while a hunk never reached them), give the doc-size report (step 6),
-write nothing the human did not say yes to, stop.
+check the GitHub settings (step 7), write nothing the human did not say yes to, stop.
 
 ## 4. The delta
 
@@ -106,7 +106,22 @@ file is shown and confirmed, never deleted silently.
 Where the lock carries `docs` baselines, report growth since the last compaction. Noticeable
 growth: suggest `/playbook-compact`. A signal, never a gate.
 
-## 7. Land it
+## 7. The GitHub settings (every run, the fast path included)
+
+Read the live settings with `gh api` and compare them with what the playbook's
+SETUP page (`SETUP.md` in the clone's `docs` directory), section 3, requires now: `repos/{owner}/{repo}` (merge methods, delete
+branch on merge, auto-merge allowed), `repos/{owner}/{repo}/rulesets` and each ruleset's
+dump (`protect-default` active, the required checks exactly as SETUP lists them, "up to
+date" off), `repos/{owner}/{repo}/actions/variables` (a variable SETUP no longer names,
+such as `REVIEWER_LOGINS`, is left over) and the `master-red` label. List each difference
+with the exact command that fixes it. Run a fix only on the human's yes to that command,
+one command per Bash call; never one the human did not see. A setting you cannot read (no
+admin rights) is named, not guessed. Outside GitHub's reach, say it in one line when the
+project used the automatic reviewer before (its lock predates its removal, or the removed
+`review-verdict` files were installed): the claude.ai reviewer routine and its cloud
+environment are deleted by hand.
+
+## 8. Land it
 
 One branch, one PR, `chore: sync playbook files`, with the lock rewritten in the same PR:
 
@@ -118,7 +133,7 @@ Keep the existing `docs` lines. The PR body lists, per file, what changed and wh
 upstream commit messages). The PR touches the gates, so the human reviews it with
 particular care.
 
-## 8. The report (every run)
+## 9. The report (every run)
 
 End with a report that a reader can check against this list:
 
@@ -128,7 +143,8 @@ End with a report that a reader can check against this list:
   **declined**. A run that found a difference in a project-owned file and applied nothing
   still says so: file name and the declined hunks, never silence and never "nothing to do";
 - new and removed upstream files and what was decided;
-- the doc-size report.
+- the doc-size report;
+- the GitHub settings: matching, or each difference and whether it was fixed.
 
 Checklist before reporting: every project-owned file listed in step 5 (`release.yml` only
 where it is installed) was diffed against the current template (a missing one is named,
