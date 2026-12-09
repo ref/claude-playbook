@@ -24,6 +24,15 @@ test('blocks the human-only commands', () => {
     'gh workflow run release.yml',
     'gh api -X POST repos/o/r/actions/workflows/release.yml/dispatches -f ref=master',
     'git status && git push --force',
+    'git -c core.hooksPath=/dev/null push',
+    'git -c core.hooksPath= push origin feat/x',
+    'git --config-env=core.hooksPath=X push',
+    'git config core.hooksPath /tmp/none',
+    'git config --unset core.hooksPath',
+    'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git push',
+    'ALLOW_SCHEMA_CONFLICT=1 git push',
+    'export ALLOW_SCHEMA_CONFLICT=1; git push origin feat/x',
+    'env SKIP_E2E=1 git push',
   ]) {
     assert.ok(check(cmd), cmd);
   }
@@ -41,6 +50,10 @@ test('lets ordinary work through', () => {
     'gh run rerun 123',
     'git log --format=%h | head -1',
     'node .agents/scripts/pr-wait/wait.mjs --pr 12 --sha abc',
+    'git config core.hooksPath',
+    'git config --get core.hooksPath',
+    'git config core.hooksPath .githooks',
+    'SKIP_ENV_VALIDATION=1 pnpm run build',
   ]) {
     assert.equal(check(cmd), null, cmd);
   }

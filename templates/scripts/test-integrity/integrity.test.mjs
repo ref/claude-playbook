@@ -353,3 +353,9 @@ test('CLI exits 1 on missing arguments', () => {
   const res = spawnSync(process.execPath, [cli], { encoding: 'utf8' });
   assert.equal(res.status, 1);
 });
+
+test('a Tests changed heading hidden in a comment declares nothing', () => {
+  const body = '## What changed\n\nx\n\n<!--\n## Tests changed\n\nsrc/a.test.ts is obsolete\n-->\n\n## Docs\n\nDocs: none — x\n';
+  const r = findings({ nameStatus: 'D\tsrc/a.test.ts\n', diff: '', body });
+  assert.equal(r.ok, false);
+});

@@ -203,3 +203,12 @@ test('pr-gates.yml runs gates.mjs with base, head, body-file and author', () => 
     /node \.\.\/gate\/\.agents\/scripts\/gates-changed\/gates\.mjs \\\n\s+--base "origin\/\$BASE_REF" --head HEAD --body-file "\$RUNNER_TEMP\/pr-body\.md" \\\n\s+--author "\$PR_AUTHOR"/,
   );
 });
+
+test('the heading still inside the PR template comment is not a section', () => {
+  const template = readFileSync(fileURLToPath(new URL('../../pull_request_template.md', import.meta.url)), 'utf8');
+  const r = check({ files: ['.github/workflows/ci.yml'], body: template, author: 'someone' });
+  assert.equal(r.ok, false);
+  const moved = template.replace(/(<!-- Only when[\s\S]*?)\n\n## Gates changed\n\n-->/, '$1 -->\n\n## Gates changed\n\nci.yml gains a step.');
+  assert.notEqual(moved, template);
+  assert.equal(check({ files: ['.github/workflows/ci.yml'], body: moved, author: 'someone' }).ok, true);
+});

@@ -54,14 +54,16 @@ function parseDiff(text) {
 }
 
 function isDeclared(body) {
-  const lines = String(body ?? '').split(/\r?\n/);
+  // Comments go first: a heading inside one is not a section.
+  const lines = String(body ?? '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .split(/\r?\n/);
   const start = lines.findIndex((line) => /^##\s+tests changed\s*$/i.test(line));
   if (start === -1) return false;
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((line) => /^##\s/.test(line));
   const text = (end === -1 ? rest : rest.slice(0, end))
     .join('\n')
-    .replace(/<!--[\s\S]*?-->/g, '')
     .trim();
   // "none", "None.", "`none`", "- none", "N/A": all say nothing changed.
   const bare = text.replace(/^[\s\-*`_]+|[\s.`_]+$/g, '').toLowerCase();

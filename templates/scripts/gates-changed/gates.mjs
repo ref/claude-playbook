@@ -36,14 +36,17 @@ export function isProtectedPath(path, config = shippedConfig()) {
 }
 
 function isExplained(body) {
-  const lines = String(body ?? '').split(/\r?\n/);
+  // Comments go first: the PR template carries the heading inside one until the author
+  // moves it out, and a heading still in a comment is not a section.
+  const lines = String(body ?? '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .split(/\r?\n/);
   const start = lines.findIndex((line) => /^##\s+gates changed\s*$/i.test(line));
   if (start === -1) return false;
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((line) => /^##\s/.test(line));
   const text = (end === -1 ? rest : rest.slice(0, end))
     .join('\n')
-    .replace(/<!--[\s\S]*?-->/g, '')
     .trim();
   const bare = text.replace(/^[\s\-*`_]+|[\s.`_]+$/g, '').toLowerCase();
   return bare !== '' && bare !== 'none' && bare !== 'n/a';
