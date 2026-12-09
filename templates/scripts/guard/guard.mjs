@@ -41,7 +41,7 @@ function main() {
   const what = check(command);
   if (!what) return;
   process.stderr.write(
-    `Blocked: ${what} is the human's action (AGENTS.md "Never"). Do not work around it: ` +
+    `Blocked: ${what} is the human's action (AGENTS.md, its opening rules). Do not work around it: ` +
       `tell the human, who can run it with \`!\` if they want it.\n`,
   );
   process.exit(2);
