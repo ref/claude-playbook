@@ -12,4 +12,6 @@ To adopt it, open a session in your repository and say: `read docs/ADOPT.md from
 
 To sync an adopted repository with this playbook later, run `/playbook-update`.
 
+To see what the workflow actually did in the adopted repositories (PRs, review verdicts and blockers, failed checks, timings, releases), run `node tools/stats/stats.mjs <owner/repo>... [--since YYYY-MM-DD]` and hand the JSON to the session that is changing the playbook.
+
 MIT licensed, see [LICENSE](LICENSE).
