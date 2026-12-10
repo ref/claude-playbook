@@ -121,12 +121,14 @@ matches its allow rule and never stalls on a permission prompt:
 
     node .agents/scripts/pr-wait/wait.mjs --pr <n> --sha <pushed sha>
 
-**A spec or plan PR** (every changed file under `docs/specs/` or `docs/plans/`) and **a
-gates PR** (one with a `## Gates changed` section) are the two kinds a reviewer reads
-before the merge. Nothing starts that reviewer automatically: on `green`, the report to the
-human says so (below), and the human runs `/review <n>` in a fresh session. A blocker the
-human passes back is fixed like a failed check, and counts as a fix round. Any other PR
-gets no reviewer; the human runs one by hand before a risky release.
+**A spec or plan PR** (every changed file under `docs/specs/` or `docs/plans/`), **a
+gates PR** (one with a `## Gates changed` section) and, in a project without
+`.github/workflows/release.yml`, **a risky PR** (`AGENTS.md` "Risky paths") are the kinds
+a reviewer reads before the merge. Nothing starts that reviewer automatically: on `green`,
+the report to the human says so (below), and the human runs `/review <n>` in a fresh
+session. A blocker the human passes back is fixed like a failed check, and counts as a fix
+round. Any other PR gets no reviewer; where the project releases by hand, the human runs
+one before a risky release.
 
 You are woken when it ends. Its last line is one JSON object; act on `outcome`:
 
@@ -171,8 +173,8 @@ You are woken when it ends. Its last line is one JSON object; act on `outcome`:
   `red` is not fixed; call the human with what is still red.
 - **`green`**: call the human. Report `PR #<n> merged` when the human enabled auto-merge and
   the PR is merged (`gh api repos/{owner}/{repo}/pulls/<n> --jq .merged` prints `true`), else
-  `PR #<n> ready to merge`; on a spec or gates PR, `PR #<n> green, needs your review before
-  the merge: /review <n> in a fresh session`. A merge deploys nothing where the project releases by hand, so
+  `PR #<n> ready to merge`; on a PR a reviewer reads (above), `PR #<n> green, needs your
+  review before the merge: /review <n> in a fresh session`. A merge deploys nothing where the project releases by hand, so
   the report never says "deployed". You never merge, never approve, never enable
   auto-merge: that is the human's optional click.
 - **`timeout`**, **`moved`**, **`closed`**, **`error`**: call the human with the JSON line.

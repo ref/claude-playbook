@@ -10,7 +10,7 @@
 #      do not have.
 #
 # Enable it by pointing git at the directory (and have the package manager's "prepare"
-# script run this so that every clone gets it):
+# script run this, followed by `|| true`, so that every clone gets it):
 #
 #     git config core.hooksPath .githooks
 #

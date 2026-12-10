@@ -1,6 +1,6 @@
 ---
 name: review
-description: Executing review by a fresh session: verify by running the gate, probes and mutations. A pull request gets one verdict comment; `release` reviews everything merged since the last release and reports in the session. Use when asked to review, verify or approve a PR or a release; the human starts it for spec and gates PRs and before a risky release.
+description: Executing review by a fresh session: verify by running the gate, probes and mutations. A pull request gets one verdict comment; `release` reviews everything merged since the last release and reports in the session. Use when asked to review, verify or approve a PR or a release; the human starts it for spec and gates PRs and before a risky release (or a risky PR's merge, where nothing is released by hand).
 argument-hint: <pr-number | release>
 ---
 
@@ -210,8 +210,8 @@ did not get. The human is in this session: the report goes to them, not to GitHu
    trunk head: `git fetch origin`, then `git switch --detach origin/<trunk>`, and
    `git rev-parse HEAD` equals `git rev-parse origin/<trunk>`.
 2. **The PRs.** `git log --first-parent --format='%h %s' <tag>..origin/<trunk>`, one squash
-   commit per PR. Mark a PR risky when its files match `AGENTS.md` "Risky paths", or it adds
-   a migration, deletes data, or touches auth, payments or a scheduled job.
+   commit per PR. Mark a PR risky as `AGENTS.md` "Risky paths" defines it: its files match a
+   path there, or it adds a migration or deletes data.
 3. **Execute.** Install with a frozen lockfile and run the gate on the trunk head (the same
    rules as "Verify by executing"). For each risky PR: read its
    diff (`git show <sha>`), run the checklist above (test integrity, two-sided tests,

@@ -10,7 +10,6 @@ const ALLOWED_PLACEHOLDERS = new Set(['{{DEFAULT_BRANCH}}']);
 // Written at install time or by the owner, not shipped as templates.
 const INSTALL_TIME_PATHS = [
   '.agents/playbook.lock',
-  '.github/CODEOWNERS',
   'docs/specs',
   'docs/plans',
   'docs/rules',

@@ -17,10 +17,11 @@ Then:
   `- [x] #<n>` lines is an umbrella: count the ticked lines against the unticked.
 - **PRs by stage.** For each open PR, in this order: waiting for checks (`checks` or
   `pr-gates` pending or red: name it); on a spec PR (every path in its `files` under
-  `docs/specs/` or `docs/plans/`) or a gates PR (its body has a `## Gates changed` section),
-  waiting for your review (no verdict for its head: suggest `/review <n>` in a fresh
+  `docs/specs/` or `docs/plans/`), a gates PR (its body has a `## Gates changed` section)
+  or, where `.github/workflows/release.yml` does not exist, a risky PR (its `files` as
+  `AGENTS.md` "Risky paths" defines it), waiting for your review (no verdict for its head: suggest `/review <n>` in a fresh
   session) or blocked (that verdict is a blocker); ready for you
-  (the checks green, and on a spec or gates PR the approve), with the first line of its
+  (the checks green, and on a PR that needs a reviewer the approve), with the first line of its
   "How to test by hand". A verdict for the head is a comment opening `Reviewed-by:` whose
   first line ends `head <its head sha>`, or whose second line is `Same patch at head <its
   head sha>.` (the reviewer carries a verdict to a head with the same patch); the newest
@@ -28,8 +29,8 @@ Then:
 - **Since the last release.** The last release: `gh api repos/{owner}/{repo}/releases/latest
   --jq .tag_name` (none: the newest tag; none either: skip this block). The PRs merged
   after it: `git fetch origin` then `git log --first-parent --format='%h %s'
-  <tag>..origin/<trunk>`. A PR is risky when its files (`git show --name-only --format=
-  <sha>`) match `AGENTS.md` "Risky paths", or it adds a migration or deletes data. Report
+  <tag>..origin/<trunk>`. A PR is risky as `AGENTS.md` "Risky paths" defines it (its files:
+  `git show --name-only --format= <sha>`). Report
   the count and each risky PR with what made it risky; any risky PR → suggest `/review
   release` in a fresh session before the release.
 - **Open issues.** The ones no umbrella or open PR covers.

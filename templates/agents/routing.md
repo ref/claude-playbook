@@ -13,7 +13,7 @@ that needs to think switches to the serious-thinking row and back.
 | **Serious thinking**: architecture, an audit of a whole feature, a second opinion | Fable 5.2 (`claude-fable-5-2`) | high; maximum only for an audit |
 | Child worker | Sonnet 5.5 (`claude-sonnet-5-5`) | medium |
 | Subagent inside any session | Haiku 5.5 (`claude-haiku-5-5`) or Sonnet 5.5, always named explicitly | — |
-| Reviewer of a spec or gates PR (`/review <pr>`, started by hand) | Sonnet 5.5 (`claude-sonnet-5-5`) | medium |
+| Reviewer of a PR (`/review <pr>`, started by hand) | Sonnet 5.5 (`claude-sonnet-5-5`) | medium |
 | Release review (`/review release`, started by hand) | Opus 5.5 (`claude-opus-5-5`) | high |
 
 Effort is how long the model thinks per step: medium is normal; high is slower and costs

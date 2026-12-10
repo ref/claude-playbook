@@ -3,9 +3,10 @@
 Trunk-based: `{{DEFAULT_BRANCH}}` is the only branch that reaches users, and every change
 lands on it through a squash PR that the HUMAN approves and merges. The human does not read
 diffs: quality comes from CI, the author breaking their own code to prove the tests, a
-review of every spec and risky release by a fresh session, and the rules below. This file
-holds the rules; the skills in `.agents/skills/` hold the procedures. Rules about one area
-of the product live in `docs/rules/<topic>.md` ("Project rules").
+review by a fresh session of every spec and of risky changes before users get them, and the
+rules below. This file holds the rules; the skills in `.agents/skills/` hold the
+procedures. Rules about one area of the product live in `docs/rules/<topic>.md` ("Project
+rules").
 
 - **Commit as you go**, in logical commits; **push** at the natural end of a unit of work.
   Never add `Co-Authored-By`, `Claude-Session:` or any other AI-attribution or session
@@ -75,11 +76,14 @@ human who goes first.
 
 Lockfile conflicts are never resolved by hand: resolve the manifest, reinstall.
 
-## Risky paths (review before a release)
+## Risky paths (reviewed before users get them)
 
-Code PRs reach the trunk without a reviewer. Before a release, `/status` flags the merged
-PRs that touch these paths (and any that add a migration or delete data); with one flagged,
-the human runs `/review release` in a fresh session first.
+A PR is risky when its files match a path below, or it adds a migration or deletes data.
+Code PRs reach the trunk without a reviewer, so a risky one is read by a fresh session
+before users get it. With a release workflow (`.github/workflows/release.yml`) that is
+before the release: `/status` flags the risky PRs merged since the last one, and the human
+runs `/review release` first. Without one, a merge may reach users at once: a risky PR
+needs a reviewer's approve before its merge, like a spec PR.
 
 - _(add the project's own: the migrations directory, auth, payments, scheduled jobs, data
   deletion scripts)_
@@ -115,10 +119,10 @@ share ONE dev database:
   or `docs/*` updates the doc in the same PR. Anything the human runs or must remember goes
   into `docs/RUNBOOK.md`.
 - **Two checks gate every merge**: `checks` and `pr-gates`, plus the human's merge. A spec
-  or plan PR and a PR with `## Gates changed` also need a reviewer's approve before the
-  merge ("Reviewer protocol"); nothing enforces that but the human. Required checks match
-  job names literally: renaming a CI job and the ruleset (`docs/RUNBOOK.md` "Branch
-  protection") change together.
+  or plan PR, a PR with `## Gates changed` and, without a release workflow, a risky PR
+  ("Risky paths") also need a reviewer's approve before the merge ("Reviewer protocol");
+  nothing enforces that but the human. Required checks match job names literally: renaming
+  a CI job and the ruleset (`docs/RUNBOOK.md` "Branch protection") change together.
 - **The gates are not part of the work.** Protected paths, listed in
   `.agents/scripts/gates-changed/protected.json`: the workflows, `.githooks/`, `.agents/`,
   `.claude/`, `AGENTS.md`, `CLAUDE.md`, `docs/rules/`, the secret-scan, test and lint
@@ -137,8 +141,8 @@ procedure.
   blocker is fixed the same way. Never by weakening a test or a gate.
 - **At most three fix rounds per PR**; red after the third → call the human. A red that is
   not about the diff, or a question only the human can answer → call the human.
-- `green` → tell the human the PR is ready (on a spec or gates PR: that it needs their
-  review). Anything else (`timeout`, `moved`, `closed`, `error`) → call the human.
+- `green` → tell the human the PR is ready (on a PR that needs a reviewer: that it needs
+  their review). Anything else (`timeout`, `moved`, `closed`, `error`) → call the human.
 
 ## Tests are the safety net — never game them
 
@@ -153,8 +157,9 @@ procedure.
 
 - `.agents/skills/review/SKILL.md` is the protocol. The reviewer runs before the merge of
   every spec or plan PR and every PR with `## Gates changed`, and on the trunk before a
-  release the human judges risky ("Risky paths"). The human starts it, in a fresh session
-  on any model or runtime; no other PR gets one.
+  release the human judges risky; without a release workflow, before the merge of a risky
+  PR instead ("Risky paths"). The human starts it, in a fresh session on any model or
+  runtime; no other PR gets one.
 - The reviewer is never the authoring session and VERIFIES BY EXECUTING. It reports as one
   PR comment opening `Reviewed-by: <runtime>/<model>, head <sha>` and ending
   `VERDICT: approve` or `VERDICT: blocker`; a verdict left in a transcript did not happen.

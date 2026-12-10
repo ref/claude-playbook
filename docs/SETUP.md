@@ -7,7 +7,7 @@ GitHub login and the repository name.
 The manager and every session run in **Herdr** (section 2). Everything that must hold lives
 on GitHub and in the repository. Nothing reviews a PR automatically: you start `/review` by
 hand, in a fresh session on any model or runtime, on a spec, plan or gates PR and before a
-risky release.
+risky release (where nothing is released by hand, before a risky PR's merge).
 
 ## 1. Identity
 

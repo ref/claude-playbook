@@ -187,4 +187,4 @@ function main(argv) {
   process.stdout.write(JSON.stringify(result, null, 1) + '\n');
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv);

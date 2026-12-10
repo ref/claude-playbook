@@ -66,7 +66,8 @@ spec reviewed and merge it, you hand-test, you approve and merge.
   `## Gates changed` section, also need a reviewer's approve for the head before you merge;
   nothing checks that but you. Start it yourself: `/review <n>` in a fresh session in this
   repository, any model or runtime (it makes its own worktree on the PR head); the agent's report says when one is due. A code PR has
-  no reviewer; its review is yours to ask for before a release ("Releasing"). The branch does not
+  no reviewer unless it is risky (`AGENTS.md` "Risky paths"): then it is read before the
+  release ("Releasing") or, where the project has no release workflow, before its merge. The branch does not
   have to be up to date with the base: merge green PRs in a row, no "Update branch" click.
   Auto-merge ("Allow auto-merge" in the repository settings) is your optional click on a
   PR; agents never enable it.
@@ -171,9 +172,6 @@ has the form, field by field):
       checks
       pr-gates
 
-  A ruleset from before this change may still list `review-verdict`; remove it, or every
-  PR waits on "Expected" forever.
-
 - Settings → Billing → Budgets: an Actions budget that does **not** stop usage, so a month
   over the included minutes never stops CI.
 
@@ -275,10 +273,5 @@ is the one read they get.
 | `pr-gates` red on the hygiene step | The title, the issue link or a template section is missing or empty; the author edits the body and it re-runs |
 | `pr-gates` red on the integrity step | The diff deletes or skips a test, removes assertions or weakens one, and `## Tests changed` does not name that file with a reason. The author declares it (or restores the test); you decide whether the reason is good |
 | `pr-gates` red on the gates-changed step | The PR changes a protected path (the step's log names it; the list is `.agents/scripts/gates-changed/protected.json`) and has no non-empty `## Gates changed` section. The author explains the change there; you review it with particular care |
-| A code PR shows `review-verdict` as "Expected" and cannot merge | The ruleset still requires `review-verdict` from before the automatic reviewer was removed: remove it from the required checks ("Branch protection") |
 | A merged sub-PR left its issue open or its umbrella line unticked | Open the Feature merge run on that PR: the body had no `Closes #N`, or the umbrella line is not in the `- [ ] #N` form. Fix the line by hand this once |
 | The approve you see was for another sha | A second line `Same patch at head <sha>` naming the current head means the content is identical and the verdict holds; anything else needs a fresh verdict: run `/review <n>` |
-
-## Verified
-
-_(empty — the first adoption records here which verification items passed and when.)_

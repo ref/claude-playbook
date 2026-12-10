@@ -91,7 +91,7 @@ test('scanTemplates flags a stray placeholder and a broken reference', () => {
 test('scanTemplates accepts {{DEFAULT_BRANCH}} and whitelisted install-time paths', () => {
   const dir = fixture({
     'githooks/pre-push': 'branch={{DEFAULT_BRANCH}}\n',
-    'AGENTS.md': 'see .agents/playbook.lock, .github/CODEOWNERS, docs/specs/ and docs/plans/ and .githooks/pre-push',
+    'AGENTS.md': 'see .agents/playbook.lock, docs/specs/ and docs/plans/ and .githooks/pre-push',
   });
   assert.deepEqual(scanTemplates(dir), []);
 });

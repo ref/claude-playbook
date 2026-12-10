@@ -75,8 +75,6 @@ file and the declined hunks.
 
 Also write:
 
-- `.github/CODEOWNERS` with the single line `* @<login>`, `<login>` from
-  `gh api user --jq .login` (the human's own login: confirm it before writing).
 - Relative symlinks, so that Claude Code finds the skills: for each installed skill,
   `.claude/skills/<name>` → `../../.agents/skills/<name>`. A real directory already there
   is Rule 0 territory.
@@ -100,14 +98,15 @@ Also write:
 ## Detect and render
 
 - **Default branch**: `gh api repos/{owner}/{repo} --jq .default_branch`. It replaces
-  `{{DEFAULT_BRANCH}}` in `ci.yml`, `.githooks/pre-push`, `AGENTS.md`. That is the only
-  placeholder.
+  `{{DEFAULT_BRANCH}}` in `ci.yml`, `release.yml` (where installed), `.githooks/pre-push`
+  and `AGENTS.md`. That is the only placeholder.
 - **Gate scripts**: `ci.yml` and the gate line in `AGENTS.md` and `docs/RUNBOOK.md` name
   `format:check`, `type-check`, `lint`, `knip`, `build` and `test`. Keep only the steps whose
   `package.json` scripts exist; a step calling a missing script is a hard CI failure on the
   first run. Delete, do not soften with `--if-present`: a tolerant step is green while
   checking nothing. Apply the same deletions to the gate line in `AGENTS.md` and
-  `docs/RUNBOOK.md`. Where a gate tool is missing, offer to add it; never invent a script.
+  `docs/RUNBOOK.md`, and to the `verify` job of `release.yml` where it is installed (it
+  repeats `ci.yml`'s steps minus Build). Where a gate tool is missing, offer to add it; never invent a script.
   The `Playbook script tests` step (`node --test` over `.agents/scripts/`) stays; it needs no
   package script. The `Lint, knip and format` step runs its three scripts concurrently:
   delete the lines of a missing one, keep the step. The `Scope` step and the `master-red`
@@ -118,6 +117,13 @@ Also write:
   and its `json` entry the `scripts` of the root `package.json`. Add what else the project's
   gate reads (a `vite.config` holding the Vitest settings, a workspace package's
   `package.json` scripts, a test-database setup file), nothing else.
+- **Risky paths**: `AGENTS.md` "Risky paths" decides which code PRs a reviewer reads before
+  users get them. Look for the project's own: the migrations directory, auth, payments or
+  billing, scheduled jobs, scripts that delete data. Propose the globs you found, write the
+  ones the human confirms in place of the section's placeholder line, and say that a
+  project without `release.yml` has each such PR reviewed before its merge. Nothing found
+  or confirmed → keep the placeholder and say that only a migration or a data deletion
+  counts as risky then.
 - **Worktrees out of the gate**: workers live in `.claude/worktrees/<name>`, inside the
   repository, with unfinished code. A gate tool that walks into it fails a run in the main
   checkout on another session's work (ESLint's flat config and Vitest do by default; the
@@ -166,8 +172,9 @@ Anything else v1 installed that the table above replaces is overwritten only und
 
 - `core.hooksPath` unset and no live hooks in `.git/hooks` →
   `git config core.hooksPath .githooks`, and offer
-  `"prepare": "git config core.hooksPath .githooks"` in `package.json` (the setting is per
-  clone and never committed). Occupied → Rule 0.
+  `"prepare": "git config core.hooksPath .githooks || true"` in `package.json` (the setting
+  is per clone and never committed; the `|| true` keeps an install without git or outside
+  a repository, a Docker build for one, from failing). Occupied → Rule 0.
 - Offer squash-only merges and the rest of `docs/SETUP.md` §3's merge settings.
 - A `Dockerfile` in the repository → offer a `docker` entry in `.github/dependabot.yml` in
   the shape of the other two (weekly, the same cooldowns, label `docker`), and offer
@@ -176,7 +183,9 @@ Anything else v1 installed that the table above replaces is overwritten only und
   GitHub's container registry and tells the host to pull. Say what it costs: the `ADAPT`
   blocks (the image name, the site URL, the smoke, the deploy webhook) are the human's to
   fill, the application must serve `/api/version`, and the host must run from the registry
-  image (`docs/RUNBOOK.md` "Releasing" lists the one-time setup). On yes: install it, delete
+  image (`docs/RUNBOOK.md` "Releasing" lists the one-time setup). On yes: install it, rendered
+  like `ci.yml` ("Detect and render": the default branch, the gate steps the project has;
+  no `test:e2e` script → delete the smoke step and say the release runs no smoke), delete
   the Build step from `ci.yml` and `build` from the gate lines in `AGENTS.md` and
   `docs/RUNBOOK.md` (the release builds; a PR proves the code is sane), and keep the
   RUNBOOK's "Releasing" section. On no: delete that section from the RUNBOOK and leave the
@@ -209,7 +218,10 @@ One line per check: `PASS`, `FAIL` or `SKIP <reason>`, printed verbatim, never s
        printf 'refs/heads/probe %s refs/heads/<default-branch> %s\n' \
          1111111111111111111111111111111111111111 \
          0000000000000000000000000000000000000000 \
-         | SKIP_PUSH_GATE=1 sh .githooks/pre-push origin no-such-remote
+         | sh .githooks/pre-push origin no-such-remote
+
+   A push to the default branch is refused before the static gate would run, so the probe
+   needs no override (and the guard would refuse one).
 
 4. `ci.yml`'s steps match `package.json`'s gate scripts in BOTH directions (the
    `Playbook script tests` step runs `node --test` and is not a package script; the
@@ -217,7 +229,8 @@ One line per check: `PASS`, `FAIL` or `SKIP <reason>`, printed verbatim, never s
    gate line in `AGENTS.md` and `docs/RUNBOOK.md` is the rendered one: `format:check`,
    `type-check`, `lint`, `knip`, `build` and `test` in that order, minus the scripts the
    project lacks (and minus `build` where `release.yml` runs it), naming the same scripts
-   as `ci.yml`. The label `master-red` exists (`gh label list`).
+   as `ci.yml`. Where `release.yml` is installed, its `verify` job runs the same steps minus
+   Build, and it holds no `{{DEFAULT_BRANCH}}` (item 2). The label `master-red` exists (`gh label list`).
 5. The script modules pass their own tests: `node --test ".agents/scripts/**/*.test.mjs"`.
    With the probe of "Worktrees out of the gate" in place, every gate script stays green;
    any that reports it = FAIL. Delete the probe after.
