@@ -21,7 +21,16 @@ const NO_ISSUE_RE = /^\s*no[ -]issue\s*\.?\s*$/im;
 const MARKER_ONLY_RE = /^\s*(?:[-*]|\d+\.)?\s*$/;
 const DEPENDABOT_BODY_RE = /^\s*(?:Bumps |Updates the requirements on )/m;
 
-// Section name -> trimmed content; headings inside fenced code blocks do not count.
+// Fenced code blocks and inline code spans: a pasted log that says "resolves #9" is not
+// the PR's issue link (GitHub ignores keywords in code too).
+export function withoutCode(text) {
+  return String(text ?? '')
+    .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm, '')
+    .replace(/(`+)[^`\n][\s\S]*?\1/g, '');
+}
+
+// Section name (lower case: `## What Changed` is the same section) -> trimmed content;
+// headings inside fenced code blocks do not count.
 function parseSections(body) {
   const sections = new Map();
   let current = null;
@@ -31,7 +40,7 @@ function parseSections(body) {
     if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
     const heading = !fenced && /^##\s+(.+?)\s*$/.exec(line);
     if (heading) {
-      current = heading[1];
+      current = heading[1].toLowerCase();
       if (!sections.has(current)) sections.set(current, []);
       continue;
     }
@@ -65,7 +74,8 @@ export function check({ title, body, author }) {
 
   const { sections } = parseSections(text);
 
-  const kinds = [CLOSES_RE, REFS_RE, NO_ISSUE_RE].filter((re) => re.test(text)).length;
+  const linkText = withoutCode(text);
+  const kinds = [CLOSES_RE, REFS_RE, NO_ISSUE_RE].filter((re) => re.test(linkText)).length;
   if (kinds === 0) {
     problems.push('PR body must link its issue: "Closes #<n>", "Refs #<n>" or "No issue"');
   } else if (kinds > 1) {
@@ -74,23 +84,24 @@ export function check({ title, body, author }) {
     );
   }
 
+  const section = (heading) => sections.get(heading.toLowerCase());
   for (const heading of HEADINGS) {
-    if (!sections.has(heading)) problems.push(`PR body is missing the section "## ${heading}"`);
+    if (section(heading) === undefined) problems.push(`PR body is missing the section "## ${heading}"`);
   }
   for (const heading of MUST_BE_FILLED) {
-    if (sections.has(heading) && sections.get(heading).split('\n').every((line) => MARKER_ONLY_RE.test(line))) {
+    if (section(heading) !== undefined && section(heading).split('\n').every((line) => MARKER_ONLY_RE.test(line))) {
       problems.push(`PR body section "## ${heading}" is empty`);
     }
   }
 
-  const docs = sections.get('Docs');
+  const docs = section('Docs');
   if (docs) {
     const first = docs.split('\n').find((line) => line.trim() !== '').trim();
-    const bullets = /^\* \S/.test(first);
+    const bullets = /^[*-] \S/.test(first);
     const none = /^docs:\s*none\s*[—–-]+\s*\S.{2,}$/i.test(first);
     if (!bullets && !none) {
       problems.push(
-        'PR body section "## Docs" must be "* <file> — <what changed>" bullets or "Docs: none — <reason>"',
+        'PR body section "## Docs" must be "* <file> — <what changed>" bullets ("-" works too) or "Docs: none — <reason>"',
       );
     }
   }

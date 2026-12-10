@@ -14,14 +14,19 @@ const body = (text) => `## What changed\n\nx\n\n## Gates changed\n\n${text}\n\n#
 // to check that this minimum is still in it, and every assertion that a path is NOT protected
 // runs against this baseline, where a project's own entries cannot turn it red.
 const BASELINE = {
-  prefixes: ['.github/workflows/', '.githooks/', '.agents/'],
-  files: new Set(['AGENTS.md', 'CLAUDE.md', '.claude/settings.json']),
+  prefixes: ['.github/workflows/', '.githooks/', '.agents/', '.claude/', 'docs/rules/'],
+  files: new Set(['AGENTS.md', 'CLAUDE.md', '.gitleaks.toml', '.gitleaksignore']),
+  patterns: [],
+  json: { 'package.json': ['scripts'] },
 };
 
 function missingFromBaseline(config) {
   return [
     ...BASELINE.prefixes.filter((prefix) => !config.prefixes.includes(prefix)),
     ...[...BASELINE.files].filter((file) => !config.files.has(file)),
+    ...Object.entries(BASELINE.json).flatMap(([file, keys]) =>
+      keys.filter((key) => !config.json[file]?.includes(key)).map((key) => `${file} ${key}`),
+    ),
   ];
 }
 
@@ -38,12 +43,15 @@ test('the installed protected.json still carries the gates every adopter has', (
 test("a project's own entries keep the baseline check green, a removed gate turns it red", () => {
   const prefixes = [...BASELINE.prefixes];
   const files = [...BASELINE.files];
-  assert.deepEqual(missingFromBaseline(configFile({ prefixes: [...prefixes, 'e2e/'], files: [...files, 'vitest.config.ts'] })), []);
-  assert.deepEqual(missingFromBaseline(configFile({ prefixes: prefixes.slice(1), files })), ['.github/workflows/']);
-  assert.deepEqual(missingFromBaseline(configFile({ prefixes, files: ['AGENTS.md', 'vitest.config.ts'] })), [
+  const json = BASELINE.json;
+  assert.deepEqual(missingFromBaseline(configFile({ prefixes: [...prefixes, 'e2e/'], files: [...files, 'vitest.config.ts'], json })), []);
+  assert.deepEqual(missingFromBaseline(configFile({ prefixes: prefixes.slice(1), files, json })), ['.github/workflows/']);
+  assert.deepEqual(missingFromBaseline(configFile({ prefixes, files: ['AGENTS.md', 'vitest.config.ts'], json })), [
     'CLAUDE.md',
-    '.claude/settings.json',
+    '.gitleaks.toml',
+    '.gitleaksignore',
   ]);
+  assert.deepEqual(missingFromBaseline(configFile({ prefixes, files })), ['package.json scripts']);
 });
 
 test('protected paths', () => {
@@ -55,9 +63,68 @@ test('protected paths', () => {
     'AGENTS.md',
     'CLAUDE.md',
     '.claude/settings.json',
+    '.claude/skills/ship',
+    '.claude/rules/auth.md',
+    'docs/rules/auth.md',
+    '.gitleaks.toml',
   ]) {
     assert.equal(isProtectedPath(p), true, p);
   }
+});
+
+// The shipped patterns, read from the template: a project may change its own copy.
+const shippedTemplate = JSON.parse(readFileSync(new URL('./protected.json', import.meta.url), 'utf8'));
+const templateConfig = () =>
+  configFile({ ...BASELINE, files: [...BASELINE.files], patterns: shippedTemplate.patterns ?? [] });
+
+test('the shipped patterns catch test and lint configs wherever they sit', () => {
+  const config = templateConfig();
+  for (const p of [
+    'vitest.config.ts',
+    'vitest.config.mts',
+    'packages/web/vitest.config.js',
+    'vitest.workspace.ts',
+    'playwright.config.ts',
+    'jest.config.cjs',
+    'eslint.config.js',
+    '.eslintrc.json',
+    '.eslintrc',
+    '.eslintignore',
+    '.oxlintrc.json',
+    'knip.json',
+    '.knip.jsonc',
+    'knip.config.ts',
+    '.prettierignore',
+  ]) {
+    assert.equal(isProtectedPath(p, config), true, p);
+  }
+  for (const p of ['src/vitest.config.helpers.ts', 'src/eslint.ts', 'docs/rules.md', 'src/knip.tsx', 'vite.config.ts']) {
+    assert.equal(isProtectedPath(p, config), false, p);
+  }
+});
+
+const PKG = (scripts, dependencies = { a: '1.0.0' }) => JSON.stringify({ name: 'x', scripts, dependencies });
+const versionsOf = (base, head) => () => ({ base, head });
+
+test('package.json counts only when its scripts change', () => {
+  const run = (versions) => check({ files: ['package.json'], body: '## What changed\n\nx\n', author: 'ref', config: BASELINE, versions });
+  const scripts = run(versionsOf(PKG({ test: 'vitest run' }), PKG({ test: 'vitest run src/a' })));
+  assert.equal(scripts.ok, false);
+  assert.deepEqual(scripts.touched, ['package.json (scripts)']);
+  const deps = run(versionsOf(PKG({ test: 'vitest run' }), PKG({ test: 'vitest run' }, { a: '2.0.0' })));
+  assert.equal(deps.ok, true);
+  assert.deepEqual(deps.touched, []);
+  assert.equal(run(versionsOf(null, PKG({ test: 'vitest run' }))).ok, false, 'a new package.json with scripts');
+});
+
+test('package.json fails closed when its versions cannot be read or parsed', () => {
+  const base = { files: ['package.json'], body: '## What changed\n\nx\n', author: 'ref', config: BASELINE };
+  assert.deepEqual(check(base).touched, ['package.json (scripts)']);
+  assert.equal(check({ ...base, versions: versionsOf(PKG({}), '{ broken') }).ok, false);
+});
+
+test('a pattern that is not a regular expression stops the check with a readable message', () => {
+  assert.throws(() => configFile({ patterns: ['(unclosed'] }), /a pattern in .*protected\.json is not a regular expression/);
 });
 
 test('ordinary paths are not protected', () => {
@@ -216,4 +283,37 @@ test('the heading still inside the PR template comment is not a section', () => 
   const moved = template.replace(/(<!-- Only when[\s\S]*?)\n\n## Gates changed\n\n-->/, '$1 -->\n\n## Gates changed\n\nci.yml gains a step.');
   assert.notEqual(moved, template);
   assert.equal(check({ files: ['.github/workflows/ci.yml'], body: moved, author: 'someone' }).ok, true);
+});
+
+test('CLI reads package.json at the merge base and the head: scripts count, dependencies do not', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gates-pkg-'));
+  git(dir, 'init', '-q', '-b', 'main');
+  writeFileSync(join(dir, 'package.json'), PKG({ test: 'vitest run' }));
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-q', '-m', 'base');
+  git(dir, 'switch', '-q', '-c', 'task');
+  writeFileSync(join(dir, 'package.json'), PKG({ test: 'vitest run' }, { a: '2.0.0' }));
+  git(dir, 'commit', '-q', '-am', 'bump a');
+  assert.equal(runCli(dir, '## What changed\n\nx\n').status, 0);
+  writeFileSync(join(dir, 'package.json'), PKG({ test: 'vitest run src/one.test.ts' }, { a: '2.0.0' }));
+  git(dir, 'commit', '-q', '-am', 'narrow the tests');
+  const red = runCli(dir, '## What changed\n\nx\n');
+  assert.equal(red.status, 1);
+  assert.match(red.stderr, /package\.json \(scripts\)/);
+});
+
+test('CLI sees a protected path whose name git would quote', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gates-quote-'));
+  git(dir, 'init', '-q', '-b', 'main');
+  writeFileSync(join(dir, 'README.md'), 'x\n');
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-q', '-m', 'base');
+  git(dir, 'switch', '-q', '-c', 'task');
+  mkdirSync(join(dir, '.agents'));
+  writeFileSync(join(dir, '.agents', 'we"ird.mjs'), 'x\n');
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-q', '-m', 'odd name');
+  const red = runCli(dir, '## What changed\n\nx\n');
+  assert.equal(red.status, 1);
+  assert.match(red.stderr, /\.agents\/we"ird\.mjs/);
 });

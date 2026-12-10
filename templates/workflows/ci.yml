@@ -20,7 +20,8 @@ name: CI
 #
 # gitleaks runs on PRs only and carries no scope condition: secrets land in markdown too, and
 # every commit on the trunk was scanned on its PR. If it flags a false positive, allowlist it
-# in a committed .gitleaks.toml with a justification comment, never by deleting the step.
+# in a committed .gitleaks.toml with a justification comment, never by deleting the step;
+# the file is a protected path, so that PR carries `## Gates changed`.
 on:
   pull_request:
   push:

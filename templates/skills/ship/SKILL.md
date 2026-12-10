@@ -96,7 +96,8 @@ human and any reviewer read them for truth.
   project already has; otherwise `## How to test by hand` is the evidence for UI. Never set
   up a browser or screenshot pipeline for a PR.
 - **`## Tests changed`:** `none`, or every deleted, skipped or weakened test with the
-  reason. `pr-gates` fails a weakened test that is not declared here.
+  reason, each named by its file (the path or the file name). `pr-gates` fails a finding
+  whose file is not named here.
 - **`## Docs`:** `* <file> — <what changed>` bullets for every doc the diff makes stale, or
   `Docs: none — <real reason>`. Anything the human runs or must remember goes in the
   RUNBOOK.

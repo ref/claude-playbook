@@ -51,7 +51,7 @@ toolchain is out of scope: say so and stop.
 | `RUNBOOK.md` | `docs/RUNBOOK.md` |
 | `agents/routing.md`, `agents/worker-brief.md` | `.agents/routing.md`, `.agents/worker-brief.md` |
 | `skills/<name>/SKILL.md` for `do`, `ship`, `review`, `status`, `playbook-update`, `playbook-compact` | `.agents/skills/<name>/SKILL.md` |
-| `scripts/test-integrity/`, `scripts/pr-hygiene/`, `scripts/gates-changed/`, `scripts/ci-scope/`, `scripts/pr-wait/`, `scripts/guard/` (every file, tests included) | `.agents/scripts/<module>/` |
+| `scripts/test-integrity/`, `scripts/pr-hygiene/`, `scripts/gates-changed/`, `scripts/ci-scope/`, `scripts/pr-wait/`, `scripts/guard/`, `scripts/feature-merge/` (every file, tests included) | `.agents/scripts/<module>/` |
 | `workflows/ci.yml`, `pr-gates.yml`, `feature-merge.yml` | `.github/workflows/` |
 | `workflows/release.yml` (optional: only where a `Dockerfile` exists, "Arm the hook, offer the settings") | `.github/workflows/release.yml` |
 | `pull_request_template.md`, `dependabot.yml` | `.github/` |
@@ -113,8 +113,11 @@ Also write:
   delete the lines of a missing one, keep the step. The `Scope` step and the `master-red`
   job stay as they are, and the job id stays `checks`: the ruleset matches it by name.
 - **Protected paths**: `.agents/scripts/gates-changed/protected.json` lists what a PR may
-  not change without a `## Gates changed` section. Add the project's own gate files there
-  (its test runner's configuration, a lint configuration the gate reads), nothing else.
+  not change without a `## Gates changed` section. Its `patterns` already catch the usual
+  test and lint configs (Vitest, Jest, Playwright, ESLint, oxlint, knip, `.prettierignore`)
+  and its `json` entry the `scripts` of the root `package.json`. Add what else the project's
+  gate reads (a `vite.config` holding the Vitest settings, a workspace package's
+  `package.json` scripts, a test-database setup file), nothing else.
 - **Worktrees out of the gate**: workers live in `.claude/worktrees/<name>`, inside the
   repository, with unfinished code. A gate tool that walks into it fails a run in the main
   checkout on another session's work (ESLint's flat config and Vitest do by default; the

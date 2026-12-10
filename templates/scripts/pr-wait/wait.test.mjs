@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { REQUIRED, classify, waitFor } from './wait.mjs';
@@ -263,4 +264,20 @@ test('the CLI refuses a --since that is not a time', () => {
   const r = spawnSync(process.execPath, [script, '--pr', '7', '--since', 'yesterday'], { encoding: 'utf8' });
   assert.equal(r.status, 2);
   assert.match(r.stderr, /--since <ISO time>/);
+});
+
+// REQUIRED names the jobs as GitHub reports them: the job ids of ci.yml and pr-gates.yml.
+// A renamed job would make every wait end in `timeout`.
+test('every REQUIRED check is a job id in the workflows', () => {
+  const ids = [];
+  for (const file of ['ci.yml', 'pr-gates.yml']) {
+    const url = [new URL(`../../workflows/${file}`, import.meta.url), new URL(`../../../.github/workflows/${file}`, import.meta.url)].find(
+      (u) => existsSync(u),
+    );
+    assert.ok(url, `${file} not found next to the script module`);
+    const text = readFileSync(url, 'utf8');
+    const jobs = text.slice(text.search(/^jobs:$/m));
+    ids.push(...[...jobs.matchAll(/^ {2}([A-Za-z0-9_-]+):\s*$/gm)].map((m) => m[1]));
+  }
+  for (const name of REQUIRED) assert.ok(ids.includes(name), `${name} is not a job id (${ids.join(', ')})`);
 });

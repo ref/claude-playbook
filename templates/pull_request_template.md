@@ -17,7 +17,7 @@ Closes #<n>
 
 ## Tests changed
 
-<!-- `none`, or every deleted, skipped or weakened test with the reason. Anything else here is what lets pr-gates pass. -->
+<!-- `none`, or every deleted, skipped or weakened test with the reason, each named by its file (the path or the file name). pr-gates passes a finding only when its file is named here. -->
 
 none
 
@@ -33,7 +33,7 @@ Docs: none —
 
 -
 
-<!-- Only when the diff touches a protected path (a workflow, .githooks, .agents, AGENTS.md, CLAUDE.md, .claude/settings.json, or what .agents/scripts/gates-changed/protected.json adds): move the heading below out of this comment and say why the gate changes. pr-gates fails a protected-path change without it.
+<!-- Only when the diff touches a protected path (.agents/scripts/gates-changed/protected.json lists them: workflows, .githooks, .agents, .claude, AGENTS.md, CLAUDE.md, docs/rules, the secret-scan, test and lint configs, package.json scripts): move the heading below out of this comment and say why the gate changes. pr-gates fails a protected-path change without it.
 
 ## Gates changed
 

@@ -4,8 +4,8 @@ description: Sync this repository against the current claude-playbook: read the 
 ---
 
 You are syncing this repository against the claude-playbook it was adopted from. The sync
-touches protected paths (workflows, `.githooks`, `.agents`, `AGENTS.md`, `CLAUDE.md`,
-`.claude/settings.json`): run it only when the human asks for it, and expect them to review
+touches protected paths (workflows, `.githooks`, `.agents`, `.claude`, `AGENTS.md`,
+`CLAUDE.md`): run it only when the human asks for it, and expect them to review
 the PR with particular care.
 
 **Rule 0 of the playbook's ADOPT document holds here too**: never overwrite a file without

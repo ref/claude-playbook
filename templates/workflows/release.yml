@@ -6,9 +6,12 @@ name: Release
 # with the trunk; agents never do. Job `verify` verifies exactly that commit in full, builds
 # the image once and smokes THE IMAGE ITSELF; it runs third-party code, so it has a READ-ONLY
 # token and no registry login. Job `publish` runs none of the project's code: it loads the
-# very image the smoke tested and pushes it to the registry. Job `deploy` tells the host to
-# pull, waits until the site reports the new version, and only then creates the tag and the
-# GitHub Release. Third-party code and a write token never share a job. Residual risk,
+# very image the smoke tested and pushes it to the registry under its build number. Job
+# `deploy` points the moving `:release` tag at it, tells the host to pull, waits until the
+# site reports the new version, and only then creates the tag and the GitHub Release; when
+# the site never reports it, `deploy` points `:release` back where it was, so a restart of
+# the host cannot start the build that failed. Third-party code and a write token never
+# share a job. Residual risk,
 # accepted: the image is built in `verify`, so code that already runs there could still
 # taint it. Red in `verify` or `publish`: production is untouched. Red in `deploy`: see the
 # step that failed (docs/RUNBOOK.md "Releasing").
@@ -144,9 +147,7 @@ jobs:
         with:
           context: .
           load: true
-          tags: |
-            ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
-            ${{ env.IMAGE }}:release
+          tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
           build-args: |
             APP_VERSION=${{ steps.version.outputs.version }}
             GIT_SHA=${{ github.sha }}
@@ -197,8 +198,8 @@ jobs:
         run: docker logs app
 
       # ── Hand-off ───────────────────────────────────────────────────────────────────
-      # Everything above passed. The exact image the smoke ran (both tags, shared layers
-      # stored once) goes to `publish` as one artifact: the same bytes, not a rebuild.
+      # Everything above passed. The exact image the smoke ran goes to `publish` as one
+      # artifact: the same bytes, not a rebuild.
       # Already gzipped, so the artifact itself is not compressed again. One day is plenty.
       - name: Save the image
         env:
@@ -206,7 +207,7 @@ jobs:
         # pipefail: a failed `docker save` must not leave a truncated archive that `gzip` passes.
         shell: bash
         run: |
-          docker save "$IMAGE:$VERSION" "$IMAGE:release" | gzip -1 > image.tar.gz
+          docker save "$IMAGE:$VERSION" | gzip -1 > image.tar.gz
           ls -l image.tar.gz
 
       - name: Upload the image
@@ -253,12 +254,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # The numbered tag only: `deploy` moves `:release`, right before it calls the host.
       - name: Push the image
-        run: |
-          # The numbered tag first, the moving `release` tag last: a failed push leaves
-          # production's pointer where it was.
-          docker push "$IMAGE:$VERSION"
-          docker push "$IMAGE:release"
+        run: docker push "$IMAGE:$VERSION"
 
   deploy:
     needs: [verify, publish]
@@ -268,7 +266,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write # the tag and the Release
-      packages: write # the rollback's retag
+      packages: write # moving `:release`
     env:
       VERSION: ${{ needs.verify.outputs.version || inputs.version }}
     steps:
@@ -287,26 +285,29 @@ jobs:
             ''|*[!0-9]*) echo "::error::The version is a build number, digits only (got '$VERSION')."; exit 1 ;;
           esac
 
-      # ── Rollback: point `:release` at an older version's image ─────────────────────
+      # ── Point `:release` at this version (the new build, or a rollback's older one) ─
       - name: Set up Docker buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        if: inputs.version != ''
 
       - name: Log in to the registry
         uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
-        if: inputs.version != ''
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Point the release tag at that version
-        if: inputs.version != ''
+      # The digest `:release` points at now, to put it back if the deploy fails; empty
+      # before the first release.
+      - name: Point the release tag at this version
+        id: previous
         run: |
           if ! docker buildx imagetools inspect "$IMAGE:$VERSION" > /dev/null; then
             echo "::error::No image $IMAGE:$VERSION. Production is untouched."
             exit 1
           fi
+          previous=$(docker buildx imagetools inspect "$IMAGE:release" --format '{{json .Manifest}}' 2> /dev/null | jq -r '.digest // empty' || true)
+          echo "digest=$previous" >> "$GITHUB_OUTPUT"
+          echo "The release tag pointed at ${previous:-nothing yet}."
           docker buildx imagetools create -t "$IMAGE:release" "$IMAGE:$VERSION"
 
       # ── Deploy ─────────────────────────────────────────────────────────────────────
@@ -315,11 +316,12 @@ jobs:
       # which is what Dokploy and most panels offer; the host then pulls the image and
       # restarts. Several applications: one secret and one call each, the site first.
       - name: Deploy
+        id: deploy
         env:
           HOOK: ${{ secrets.DEPLOY_WEBHOOK }}
         run: |
           if [ -z "$HOOK" ]; then
-            echo "::error::DEPLOY_WEBHOOK is not set (docs/RUNBOOK.md, Releasing). Production is untouched; the image is pushed."
+            echo "::error::DEPLOY_WEBHOOK is not set (docs/RUNBOOK.md, Releasing). Production is untouched; the image is pushed and the release tag goes back where it was."
             exit 1
           fi
           if ! curl -sS --fail-with-body --connect-timeout 10 --max-time 60 -X POST "$HOOK"; then
@@ -332,6 +334,7 @@ jobs:
       # version. Five minutes. ADAPT: a second probe per further application (a worker's
       # health endpoint that reports its version).
       - name: Wait for the site
+        id: wait
         run: |
           seen=""
           for _ in $(seq 1 30); do
@@ -344,6 +347,17 @@ jobs:
           done
           echo "::error::$SITE_URL/api/version did not report build $VERSION within 5 minutes. Production may already run the new image with its migrations applied: read /api/version and the application's log, roll back if the site is broken."
           exit 1
+
+      # The site never reported this version: `:release` goes back to the image it pointed
+      # at, so the host's next restart (a crash, a reboot) does not start the build that
+      # failed. What the host runs right now is what the error above says to check.
+      - name: Put the release tag back
+        if: ${{ failure() && steps.previous.outputs.digest != '' && (steps.deploy.outcome == 'failure' || steps.wait.outcome == 'failure') }}
+        env:
+          PREVIOUS: ${{ steps.previous.outputs.digest }}
+        run: |
+          docker buildx imagetools create -t "$IMAGE:release" "$IMAGE@$PREVIOUS"
+          echo "::warning::The release tag points at $PREVIOUS again, the image it pointed at before this run."
 
       # A rollback creates nothing: the tag and the Release of that version already exist.
       - name: Tag and Release

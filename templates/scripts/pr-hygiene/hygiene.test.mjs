@@ -89,6 +89,25 @@ test('two different kinds of issue link fail', () => {
   assert.match(r.problems.join('\n'), /exactly one/i);
 });
 
+test('an issue link inside code is not a link', () => {
+  const log = '```\nabc123 fix: the feed (resolves #9)\n```';
+  assert.equal(check({ title: TITLE, body: body({ Evidence: `gate: 214 passed\n\n${log}` }) }).ok, true);
+  assert.equal(check({ title: TITLE, body: body({ Evidence: 'the old commit says `Refs #3`' }) }).ok, true);
+  const onlyInCode = check({ title: TITLE, body: body({ link: '`Closes #12`' }) });
+  assert.equal(onlyInCode.ok, false);
+  assert.match(onlyInCode.problems.join('\n'), /must link its issue/);
+});
+
+test('an unclosed fence hides the rest of the body from the link check', () => {
+  const r = check({ title: TITLE, body: body({ link: '~~~\nCloses #12' }) });
+  assert.match(r.problems.join('\n'), /must link its issue/);
+});
+
+test('heading case does not matter', () => {
+  const text = body().replace('## What changed', '## What Changed').replace('## Tests changed', '## TESTS CHANGED');
+  assert.equal(check({ title: TITLE, body: text }).ok, true);
+});
+
 test('several Closes lines are one kind', () => {
   const r = check({ title: TITLE, body: body({ link: 'Closes #1\nCloses #2' }) });
   assert.equal(r.ok, true);
@@ -140,8 +159,9 @@ test('What changed and Risk nearby may be empty', () => {
 
 test('Docs must be bullets or "Docs: none — <reason>"', () => {
   assert.equal(check({ title: TITLE, body: body({ Docs: '* a.md — b' }) }).ok, true);
+  assert.equal(check({ title: TITLE, body: body({ Docs: '- a.md — b' }) }).ok, true);
   assert.equal(check({ title: TITLE, body: body({ Docs: 'Docs: none — internal refactor' }) }).ok, true);
-  for (const bad of ['updated the readme', 'Docs: none —', 'Docs: none', '- a.md — b']) {
+  for (const bad of ['updated the readme', 'Docs: none —', 'Docs: none', '+ a.md — b']) {
     const r = check({ title: TITLE, body: body({ Docs: bad }) });
     assert.equal(r.ok, false, bad);
     assert.match(r.problems.join('\n'), /Docs/, bad);

@@ -10,10 +10,18 @@
 #
 # A repository that builds its own image, or has manifests in other ecosystems, adds those
 # entries in the same shape.
+#
+# `commit-message` pins the PR title to `chore(deps): …` / `chore(deps-dev): …`: pr-gates
+# checks a Dependabot PR's title as a conventional commit, and without the setting Dependabot
+# copies the style of the repository's history ("Bump x from 1 to 2" fails).
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    commit-message:
+      prefix: chore
+      prefix-development: chore
+      include: scope
     schedule:
       interval: weekly
       day: monday
@@ -33,6 +41,10 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    commit-message:
+      prefix: chore
+      prefix-development: chore
+      include: scope
     schedule:
       interval: weekly
       day: monday

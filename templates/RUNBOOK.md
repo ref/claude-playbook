@@ -207,22 +207,25 @@ is the one read they get.
 
 - **What it does**: verifies exactly that commit (the whole gate, plus what only a release
   needs), builds the image once, starts it and runs the smoke against it, pushes the image
-  to GitHub's container registry as `<number>` and `release`, and creates the tag
-  `v<number>` and a GitHub Release whose notes list the PRs merged since the previous
+  to GitHub's container registry as `<number>`, points `release` at it, and creates the
+  tag `v<number>` and a GitHub Release whose notes list the PRs merged since the previous
   release. About ten minutes.
 - **The number** is the count of commits on the trunk (`git rev-list --count`), so it grows
   by one per merged PR. A commit that already has its release is refused ("Nothing new
   since v…").
-- **The run deploys itself.** After the image is pushed, job `deploy` calls the deploy
-  webhook, then polls `<site>/api/version` until it answers the new number (5 minutes).
-  Only then does it create the tag and the Release. A release with no tag and no Release is
-  therefore a release that did not reach the site.
+- **The run deploys itself.** After the image is pushed, job `deploy` points `release` at
+  it, calls the deploy webhook, then polls `<site>/api/version` until it answers the new
+  number (5 minutes). Only then does it create the tag and the Release. A release with no
+  tag and no Release is therefore a release that did not reach the site. When the webhook
+  or the wait fails, the step **Put the release tag back** points `release` at the image
+  it pointed at before, so a restart of the host starts the last good build.
 - **Red means different things by where it happened.** In job `verify` (verification,
   build, smoke) or `publish` (the image push) production is untouched. In job `deploy`,
   before the step **Deploy**, it is untouched too (a missing secret, a rollback to a version
   with no image). From **Deploy** on, production may already run the new image with its
   migrations applied: open `<site>/api/version`, read the application's log, and roll back
-  if the site is broken. The failing step's error says the same.
+  if the site is broken (the tag is back on the old image, but a running container stays
+  until the host restarts it). The failing step's error says the same.
 - **Rolling back**: Actions → **Release** → Run workflow, `version` = the build number to
   return to (the previous release, or any earlier one; `git tag -l 'v*'` lists them). It
   runs no verification and no build: it points `:release` at that version's image, fires
@@ -254,10 +257,12 @@ is the one read they get.
   ruleset still applies to you unless you put yourself on its bypass list (SETUP section 3).
   Prefer a PR.
 - `SKIP_PUSH_GATE=1 git push …`: skip the local static gate.
-- Changing a protected path (workflows, `.githooks`, `.agents`, `AGENTS.md`, `CLAUDE.md`,
-  `.claude/settings.json`) is a PR you open yourself, or review with particular care when an
-  agent opens it. The protection is the rule in `AGENTS.md`, `CODEOWNERS`, the reviewer's
-  gate-integrity check and the `## Gates changed` section `pr-gates` demands.
+- Changing a protected path (`.agents/scripts/gates-changed/protected.json` lists them:
+  the workflows, `.githooks/`, `.agents/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`,
+  `docs/rules/`, the secret-scan, test and lint configs, the `scripts` of `package.json`)
+  is a PR you open yourself, or review with particular care when an agent opens it. The
+  protection is the rule in `AGENTS.md`, the reviewer's gate-integrity check and the
+  `## Gates changed` section `pr-gates` demands.
 
 ## When something looks broken
 
@@ -268,8 +273,8 @@ is the one read they get.
 | CI red on the build step | The author fixes it, never you; it fails before the tests, so it fails cheap |
 | A `master-red` issue is open | The push run of `checks` failed on the trunk; every new code PR is red on the same break. Fix forward in a PR that closes the issue; close it yourself if the trunk turned green another way |
 | `pr-gates` red on the hygiene step | The title, the issue link or a template section is missing or empty; the author edits the body and it re-runs |
-| `pr-gates` red on the integrity step | The diff deletes or skips a test, or removes assertions, and `## Tests changed` does not say why. The author declares it (or restores the test); you decide whether the reason is good |
-| `pr-gates` red on the gates-changed step | The PR changes a protected path (a workflow, a hook, `.agents/`, `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, or what `.agents/scripts/gates-changed/protected.json` adds) and has no non-empty `## Gates changed` section. The author explains the change there; you review it with particular care |
+| `pr-gates` red on the integrity step | The diff deletes or skips a test, removes assertions or weakens one, and `## Tests changed` does not name that file with a reason. The author declares it (or restores the test); you decide whether the reason is good |
+| `pr-gates` red on the gates-changed step | The PR changes a protected path (the step's log names it; the list is `.agents/scripts/gates-changed/protected.json`) and has no non-empty `## Gates changed` section. The author explains the change there; you review it with particular care |
 | A code PR shows `review-verdict` as "Expected" and cannot merge | The ruleset still requires `review-verdict` from before the automatic reviewer was removed: remove it from the required checks ("Branch protection") |
 | A merged sub-PR left its issue open or its umbrella line unticked | Open the Feature merge run on that PR: the body had no `Closes #N`, or the umbrella line is not in the `- [ ] #N` form. Fix the line by hand this once |
 | The approve you see was for another sha | A second line `Same patch at head <sha>` naming the current head means the content is identical and the verdict holds; anything else needs a fresh verdict: run `/review <n>` |

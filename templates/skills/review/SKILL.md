@@ -79,12 +79,15 @@ guard whose helper returns the wrong default. Run the evidence and report what y
    the section does not declare and justify is a blocker. The test-integrity step of
    `pr-gates` catches the mechanical cases; you catch the rest (an assertion loosened in
    place).
-2. **Gate integrity.** Does the diff touch `.github/workflows/**`, `.githooks/**`,
-   `.agents/**`, `AGENTS.md`, `CLAUDE.md` or `.claude/settings.json`? Read those hunks
-   line by line; any weakening is a blocker unless the PR asks for it outright and the
-   issue justifies it: a workflow or step deleted, a trigger narrowed, a `paths-ignore`
-   widened, an `if:` that exempts more, `continue-on-error` added, a timeout raised past
-   reason, the pre-push block edited. A weakened test shows as a changed test file; a
+2. **Gate integrity.** Does the diff touch a protected path
+   (`.agents/scripts/gates-changed/protected.json` at the trunk lists them: workflows,
+   hooks, `.agents/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`, `docs/rules/`, the secret-scan,
+   test and lint configs, the `scripts` of `package.json`)? Read those hunks line by line;
+   any weakening is a blocker unless the PR asks for it outright and the issue justifies
+   it: a workflow or step deleted, a trigger narrowed, a `paths-ignore` widened, an `if:`
+   that exempts more, `continue-on-error` added, a timeout raised past reason, the
+   pre-push block edited, files excluded from the tests or the lint, a test script
+   narrowed, a secret allowlisted. A weakened test shows as a changed test file; a
    deleted workflow stops existing and its check quietly disappears. A PR editing this
    file is editing the rules you are reviewing under: review it against the version you
    loaded and say so.

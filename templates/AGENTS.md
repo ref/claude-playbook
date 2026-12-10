@@ -119,9 +119,10 @@ share ONE dev database:
   merge ("Reviewer protocol"); nothing enforces that but the human. Required checks match
   job names literally: renaming a CI job and the ruleset (`docs/RUNBOOK.md` "Branch
   protection") change together.
-- **The gates are not part of the work.** Protected paths: `.github/workflows/**`,
-  `.githooks/**`, `.agents/**`, `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, plus
-  `.agents/scripts/gates-changed/protected.json`. Never touch them on a task that is not
+- **The gates are not part of the work.** Protected paths, listed in
+  `.agents/scripts/gates-changed/protected.json`: the workflows, `.githooks/`, `.agents/`,
+  `.claude/`, `AGENTS.md`, `CLAUDE.md`, `docs/rules/`, the secret-scan, test and lint
+  configs, and the `scripts` of `package.json`. Never touch them on a task that is not
   about them, and never edit a gate to get a PR green. A PR that changes one needs a
   non-empty `## Gates changed` section saying why (`pr-gates` fails it otherwise).
 
@@ -142,8 +143,8 @@ procedure.
 ## Tests are the safety net — never game them
 
 - Never delete, skip (`.skip`/`.only`), weaken or mock away an existing test to get green.
-  A genuinely obsolete test is declared under `## Tests changed` with the reason; `pr-gates`
-  fails an undeclared one.
+  A genuinely obsolete test is declared under `## Tests changed`, its file named, with the
+  reason; `pr-gates` fails an undeclared one.
 - Test-first for behavioral changes: a regression test that FAILS on current code, then the
   fix. Where test-first does not apply (indexes, pure deletion, logging), say so.
 - A new test must also fail against a plausible-but-wrong implementation.

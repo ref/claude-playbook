@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { check } from './guard.mjs';
+import { check, parse } from './guard.mjs';
 
 test('blocks the human-only commands', () => {
   for (const cmd of [
@@ -69,4 +69,64 @@ test('the hook exits 2 with a reason on a blocked Bash call, 0 otherwise', () =>
   assert.equal(run(JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'ls' } })).status, 0);
   assert.equal(run(JSON.stringify({ tool_name: 'Read', tool_input: { file_path: 'x' } })).status, 0);
   assert.equal(run('not json').status, 0);
+});
+
+test('a forbidden command named in text is not the command', () => {
+  for (const cmd of [
+    'git commit -m "docs: agents never run gh pr merge"',
+    'git commit -m "a; gh pr merge 1 && git push --force"',
+    "git commit -m \"$(cat <<'EOF'\nfix: the guard\n\nIt blocks gh pr merge and git push --force; it's the human's.\nEOF\n)\"",
+    "git commit -F - <<'EOF'\ngh workflow run release.yml\nEOF",
+    'gh pr create --title "chore: x" --body "After the merge, gh workflow run release.yml"',
+    'gh issue comment 3 --body "SKIP_PUSH_GATE=1 git push is for humans"',
+    'grep -rn "gh pr merge" templates',
+    "echo 'git push --force'",
+    'rg "core.hooksPath=/dev/null" .githooks',
+    'ls # never; git push --force',
+  ]) {
+    assert.equal(check(cmd), null, cmd);
+  }
+});
+
+test('an unrelated SKIP_ variable on another command does not block a push', () => {
+  for (const cmd of [
+    'SKIP_ENV_VALIDATION=1 pnpm run build && git push -u origin feat/x',
+    'SKIP_ENV_VALIDATION=1 pnpm run build; git push',
+  ]) {
+    assert.equal(check(cmd), null, cmd);
+  }
+  assert.ok(check('export SKIP_E2E=1 && git push'));
+  assert.ok(check('SKIP_E2E=1; git push'));
+});
+
+test('commands hidden in substitutions, shells and other spellings are still seen', () => {
+  for (const cmd of [
+    'gh -R o/r pr merge 12',
+    'gh --repo o/r pr merge 12',
+    'gh --repo=o/r pr merge 12',
+    'gh pr -R o/r merge 12',
+    'echo "$(gh pr merge 12)"',
+    'echo `gh pr merge 12`',
+    "bash -c 'gh pr merge 12'",
+    'sh -c "git push --force"',
+    'cd sub && gh pr merge 12',
+    '/opt/homebrew/bin/gh pr merge 1',
+    'echo 12 | xargs gh pr merge',
+    'git commit -m "x" && git push --force',
+    "gh api graphql --input - <<'EOF'\n{\"query\":\"mutation { mergePullRequest(input:{}) { clientMutationId } }\"}\nEOF",
+    'git -C ../x push -f',
+    'git config core.hooksPath "/tmp/none"',
+    'git config unset core.hooksPath',
+    '(git push --force)',
+  ]) {
+    assert.ok(check(cmd), cmd);
+  }
+});
+
+test('parse splits on separators outside quotes and keeps heredocs with their command', () => {
+  assert.deepEqual(
+    parse('a "b; c" && d \'e|f\' 2>&1 | g\nh <<X\nbody; x\nX\ni').map((c) => c.words),
+    [['a', 'b; c'], ['d', 'e|f', '2>&1'], ['g'], ['h'], ['i']],
+  );
+  assert.equal(parse('h <<-"X"\n\tbody\n\tX\n')[0].heredoc, '\tbody\n');
 });

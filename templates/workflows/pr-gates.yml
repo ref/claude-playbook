@@ -7,8 +7,9 @@ name: pr-gates
 #      branch), exactly one issue link, the template sections present, and the sections the
 #      human relies on filled. The rules live in .agents/scripts/pr-hygiene/hygiene.mjs and
 #      its tests; Dependabot PRs are checked for the title only.
-#   2. test-integrity: fails when a PR deletes a test file, adds a skip/only marker or removes
-#      assertions, unless the PR body declares it under `## Tests changed`.
+#   2. test-integrity: fails when a PR deletes a test file, adds a skip/only marker, removes
+#      assertions or swaps one for a weaker matcher, unless the PR body's `## Tests changed`
+#      names that file.
 #   3. gates-changed: fails when a PR changes a protected path (AGENTS.md "The gates are not
 #      part of the work"; the list is .agents/scripts/gates-changed/protected.json) unless its
 #      body has a non-empty `## Gates changed`. Dependabot is exempt for .github/workflows/**

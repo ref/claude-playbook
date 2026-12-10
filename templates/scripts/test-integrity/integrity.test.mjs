@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { findings, isTestPath } from './integrity.mjs';
+import { codeOnly, findings, isTestPath, parseNameStatusZ } from './integrity.mjs';
 
 // The PR template: the installed `.github/pull_request_template.md` at the repository root
 // when this module runs inside an adopting project (found by walking up to the first
@@ -25,8 +25,11 @@ function readPrTemplate() {
   return readFileSync(new URL('../../pull_request_template.md', import.meta.url), 'utf8');
 }
 
+// One file before and after, written the way a diff shows it: `-` lines only at the base,
+// `+` lines only at the head, the rest at both.
 function fileDiff(path, lines) {
-  return `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1,3 +1,3 @@\n${lines.join('\n')}\n`;
+  const side = (skip) => lines.filter((l) => !l.startsWith(skip)).map((l) => l.slice(1)).join('\n') + '\n';
+  return { [path]: { base: side('+'), head: side('-') } };
 }
 
 const NO_BODY = '## What changed\n\nx\n';
@@ -42,7 +45,7 @@ test('isTestPath', () => {
 });
 
 test('deleted test file is a finding', () => {
-  const r = findings({ nameStatus: 'D\tsrc/a.test.ts\n', diff: '', body: NO_BODY });
+  const r = findings({ nameStatus: 'D\tsrc/a.test.ts\n', body: NO_BODY });
   assert.equal(r.items.length, 1);
   assert.equal(r.items[0].kind, 'deleted-test-file');
   assert.equal(r.items[0].path, 'src/a.test.ts');
@@ -50,14 +53,13 @@ test('deleted test file is a finding', () => {
 });
 
 test('deleting a non-test file is not a finding', () => {
-  const r = findings({ nameStatus: 'D\tsrc/a.ts\n', diff: '', body: NO_BODY });
+  const r = findings({ nameStatus: 'D\tsrc/a.ts\n', body: NO_BODY });
   assert.deepEqual(r.items, []);
 });
 
 test('rename is not a deletion', () => {
   const r = findings({
     nameStatus: 'R100\tsrc/a.test.ts\tsrc/b.test.ts\n',
-    diff: '',
     body: NO_BODY,
   });
   assert.deepEqual(r.items, []);
@@ -67,7 +69,6 @@ test('rename is not a deletion', () => {
 test('renaming a test file out of the test paths is a finding', () => {
   const r = findings({
     nameStatus: 'R100\tsrc/a.test.ts\tsrc/helpers.ts\n',
-    diff: '',
     body: NO_BODY,
   });
   assert.equal(r.items.length, 1);
@@ -77,7 +78,7 @@ test('renaming a test file out of the test paths is a finding', () => {
 test('skip marker added is a finding', () => {
   for (const marker of ['it.skip(', 'describe.only(', 'xit(', 'xdescribe(', '#[ignore]']) {
     const diff = fileDiff('src/a.test.ts', [`+  ${marker}'x', () => {});`]);
-    const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', diff, body: NO_BODY });
+    const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents: diff, body: NO_BODY });
     assert.equal(r.items.length, 1, marker);
     assert.equal(r.items[0].kind, 'skip-marker-added', marker);
     assert.equal(r.items[0].path, 'src/a.test.ts');
@@ -86,13 +87,13 @@ test('skip marker added is a finding', () => {
 
 test('a skip marker on a removed or context line is not a finding', () => {
   const diff = fileDiff('src/a.test.ts', ["-  it.skip('x', () => {});", "   it.skip('y', () => {});"]);
-  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', diff, body: NO_BODY });
+  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents: diff, body: NO_BODY });
   assert.deepEqual(r.items, []);
 });
 
 test('a skip marker in a non-test file is not a finding', () => {
   const diff = fileDiff('src/a.ts', ['+  x.skip(1);']);
-  const r = findings({ nameStatus: 'M\tsrc/a.ts\n', diff, body: NO_BODY });
+  const r = findings({ nameStatus: 'M\tsrc/a.ts\n', contents: diff, body: NO_BODY });
   assert.deepEqual(r.items, []);
 });
 
@@ -103,7 +104,7 @@ test('removed assertions are a finding', () => {
     '-  expect(c).toBe(3);',
     '+  expect(a).toBe(1);',
   ]);
-  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', diff, body: NO_BODY });
+  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents: diff, body: NO_BODY });
   assert.equal(r.items.length, 1);
   assert.equal(r.items[0].kind, 'assertions-removed');
   assert.equal(r.items[0].detail, '2');
@@ -111,24 +112,25 @@ test('removed assertions are a finding', () => {
 
 test('rewritten assertions with the same count are not a finding', () => {
   const diff = fileDiff('src/a.test.ts', ['-  expect(a).toBe(1);', '+  expect(a).toBe(2);']);
-  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', diff, body: NO_BODY });
+  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents: diff, body: NO_BODY });
   assert.deepEqual(r.items, []);
 });
 
 test('assert-style and Rust assertions count', () => {
   const diff = fileDiff('tests/d.rs', ['-  assert_eq!(a, 1);', '-  assert!(b);']);
-  const r = findings({ nameStatus: 'M\ttests/d.rs\n', diff, body: NO_BODY });
+  const r = findings({ nameStatus: 'M\ttests/d.rs\n', contents: diff, body: NO_BODY });
   assert.equal(r.items[0].kind, 'assertions-removed');
   assert.equal(r.items[0].detail, '2');
 });
 
 test('assertions are counted per file, not across files', () => {
-  const diff =
-    fileDiff('src/a.test.ts', ['-  expect(a).toBe(1);']) +
-    fileDiff('src/b.test.ts', ['+  expect(a).toBe(1);', '+  expect(b).toBe(1);']);
+  const contents = {
+    ...fileDiff('src/a.test.ts', ['-  expect(a).toBe(1);']),
+    ...fileDiff('src/b.test.ts', ['+  expect(a).toBe(1);', '+  expect(b).toBe(1);']),
+  };
   const r = findings({
     nameStatus: 'M\tsrc/a.test.ts\nM\tsrc/b.test.ts\n',
-    diff,
+    contents,
     body: NO_BODY,
   });
   assert.equal(r.items.length, 1);
@@ -137,7 +139,7 @@ test('assertions are counted per file, not across files', () => {
 
 test('a deleted file is reported once, not also as removed assertions', () => {
   const diff = fileDiff('src/a.test.ts', ['-  expect(a).toBe(1);']);
-  const r = findings({ nameStatus: 'D\tsrc/a.test.ts\n', diff, body: NO_BODY });
+  const r = findings({ nameStatus: 'D\tsrc/a.test.ts\n', contents: diff, body: NO_BODY });
   assert.equal(r.items.length, 1);
   assert.equal(r.items[0].kind, 'deleted-test-file');
 });
@@ -145,7 +147,6 @@ test('a deleted file is reported once, not also as removed assertions', () => {
 test('declaration under "## Tests changed" makes it ok', () => {
   const r = findings({
     nameStatus: 'D\tsrc/a.test.ts\n',
-    diff: '',
     body: declared('Removed `a.test.ts`: the feature it covered is gone.'),
   });
   assert.equal(r.declared, true);
@@ -155,7 +156,7 @@ test('declaration under "## Tests changed" makes it ok', () => {
 
 test('"none" under Tests changed does not declare a deletion', () => {
   for (const none of ['none', 'None', ' NONE ']) {
-    const r = findings({ nameStatus: 'D\tsrc/a.test.ts\n', diff: '', body: declared(none) });
+    const r = findings({ nameStatus: 'D\tsrc/a.test.ts\n', body: declared(none) });
     assert.equal(r.declared, false, none);
     assert.equal(r.ok, false, none);
   }
@@ -164,7 +165,6 @@ test('"none" under Tests changed does not declare a deletion', () => {
 test('an empty Tests changed section does not declare', () => {
   const r = findings({
     nameStatus: 'D\tsrc/a.test.ts\n',
-    diff: '',
     body: '## Tests changed\n\n## Docs\n\n* a.md — b\n',
   });
   assert.equal(r.declared, false);
@@ -174,7 +174,6 @@ test('an empty Tests changed section does not declare', () => {
 test('a declaration in a different section does not count', () => {
   const r = findings({
     nameStatus: 'D\tsrc/a.test.ts\n',
-    diff: '',
     body: '## What changed\n\nremoved a.test.ts on purpose\n\n## Tests changed\n\nnone\n',
   });
   assert.equal(r.declared, false);
@@ -183,14 +182,13 @@ test('a declaration in a different section does not count', () => {
 test('the declaration runs to end of body when it is the last section', () => {
   const r = findings({
     nameStatus: 'D\tsrc/a.test.ts\n',
-    diff: '',
     body: '## Evidence\n\nx\n\n## Tests changed\n\nRemoved a.test.ts: obsolete.',
   });
   assert.equal(r.declared, true);
 });
 
 test('the unedited PR template does not declare anything', () => {
-  const r = findings({ nameStatus: 'D\tsrc/a.test.ts\n', diff: '', body: readPrTemplate() });
+  const r = findings({ nameStatus: 'D\tsrc/a.test.ts\n', body: readPrTemplate() });
   assert.equal(r.declared, false);
   assert.equal(r.ok, false);
 });
@@ -205,7 +203,7 @@ test('HTML comments and "none"-like text do not declare', () => {
     'n/a',
     '* None',
   ]) {
-    const r = findings({ nameStatus: 'D\tsrc/a.test.ts\n', diff: '', body: declared(text) });
+    const r = findings({ nameStatus: 'D\tsrc/a.test.ts\n', body: declared(text) });
     assert.equal(r.declared, false, text);
   }
 });
@@ -222,7 +220,7 @@ test('more skip, only and todo forms are findings', () => {
     "it.fails('x', () => {});",
   ]) {
     const diff = fileDiff('src/a.test.ts', [`+${line}`]);
-    const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', diff, body: NO_BODY });
+    const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents: diff, body: NO_BODY });
     assert.equal(r.items[0]?.kind, 'skip-marker-added', line);
   }
 });
@@ -235,7 +233,7 @@ test('a marker inside a string literal is not a skip marker', () => {
     '  const q = "it\'s .skip here";',
   ]) {
     const diff = fileDiff('src/a.test.ts', [`+${line}`]);
-    const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', diff, body: NO_BODY });
+    const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents: diff, body: NO_BODY });
     assert.deepEqual(r.items, [], line);
   }
 });
@@ -247,26 +245,26 @@ test('a real marker next to a string literal is still a skip marker', () => {
     "  describe.skip(\"it's\", () => {});",
   ]) {
     const diff = fileDiff('src/a.test.ts', [`+${line}`]);
-    const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', diff, body: NO_BODY });
+    const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents: diff, body: NO_BODY });
     assert.equal(r.items[0]?.kind, 'skip-marker-added', line);
   }
 });
 
 test('a function called fit in the middle of a line is not a skip marker', () => {
   const diff = fileDiff('src/a.test.ts', ['+  const model = fit(data);']);
-  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', diff, body: NO_BODY });
+  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents: diff, body: NO_BODY });
   assert.deepEqual(r.items, []);
 });
 
 test('expect.soft counts as an assertion and comment lines do not', () => {
   const removed = fileDiff('src/a.test.ts', ['-  expect.soft(a).toBe(1);', '+  // expect(a).toBe(1);']);
-  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', diff: removed, body: NO_BODY });
+  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents: removed, body: NO_BODY });
   assert.equal(r.items[0]?.kind, 'assertions-removed');
   assert.equal(r.items[0]?.detail, '1');
 });
 
 test('no findings is ok without a declaration', () => {
-  const r = findings({ nameStatus: 'M\tsrc/a.ts\n', diff: '', body: '' });
+  const r = findings({ nameStatus: 'M\tsrc/a.ts\n', body: '' });
   assert.deepEqual(r.items, []);
   assert.equal(r.declared, false);
   assert.equal(r.ok, true);
@@ -275,11 +273,10 @@ test('no findings is ok without a declaration', () => {
 test('tolerates a null body and CRLF line endings', () => {
   const r = findings({
     nameStatus: 'D\tsrc/a.test.ts\r\n',
-    diff: '',
-    body: '## Tests changed\r\n\r\nRemoved: obsolete\r\n',
+    body: '## Tests changed\r\n\r\nRemoved a.test.ts: obsolete\r\n',
   });
   assert.equal(r.declared, true);
-  assert.equal(findings({ nameStatus: '', diff: '', body: null }).ok, true);
+  assert.equal(findings({ nameStatus: '', body: null }).ok, true);
 });
 
 const cli = fileURLToPath(new URL('./integrity.mjs', import.meta.url));
@@ -356,6 +353,135 @@ test('CLI exits 1 on missing arguments', () => {
 
 test('a Tests changed heading hidden in a comment declares nothing', () => {
   const body = '## What changed\n\nx\n\n<!--\n## Tests changed\n\nsrc/a.test.ts is obsolete\n-->\n\n## Docs\n\nDocs: none — x\n';
-  const r = findings({ nameStatus: 'D\tsrc/a.test.ts\n', diff: '', body });
+  const r = findings({ nameStatus: 'D\tsrc/a.test.ts\n', body });
   assert.equal(r.ok, false);
+});
+
+test('each finding needs its own file named under Tests changed', () => {
+  const nameStatus = 'D\tsrc/a.test.ts\nD\tsrc/b.test.ts\n';
+  const one = findings({ nameStatus, body: declared('Removed a.test.ts: the feature is gone.') });
+  assert.equal(one.ok, false);
+  assert.deepEqual(
+    one.items.map((i) => [i.path, i.declared]),
+    [
+      ['src/a.test.ts', true],
+      ['src/b.test.ts', false],
+    ],
+  );
+  assert.equal(one.declared, false);
+  const both = findings({ nameStatus, body: declared('- `src/a.test.ts`, `b.test.ts`: the feature is gone.') });
+  assert.equal(both.ok, true);
+  assert.equal(both.declared, true);
+});
+
+test('a section that names no file declares nothing', () => {
+  for (const text of ['No tests changed.', 'nothing', 'Tests were cleaned up.']) {
+    const r = findings({ nameStatus: 'D\tsrc/a.test.ts\n', body: declared(text) });
+    assert.equal(r.ok, false, text);
+  }
+});
+
+test('a test wrapped in a block comment loses its assertions', () => {
+  const contents = {
+    'src/a.test.ts': {
+      base: "it('x', () => {\n  expect(a).toBe(1);\n});\n",
+      head: "/*\nit('x', () => {\n  expect(a).toBe(1);\n});\n*/\n",
+    },
+  };
+  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents, body: NO_BODY });
+  assert.deepEqual(
+    r.items.map((i) => [i.kind, i.detail]),
+    [['assertions-removed', '1']],
+  );
+});
+
+test('runIf and fixme are skip markers', () => {
+  for (const line of ["it.runIf(false)('x', () => {});", "test.fixme('x', async () => {});", "describe.runIf(0)('x', () => {});"]) {
+    const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents: fileDiff('src/a.test.ts', [`+${line}`]), body: NO_BODY });
+    assert.equal(r.items[0]?.kind, 'skip-marker-added', line);
+  }
+});
+
+test('an existing marker moved within the file is not a new one', () => {
+  const contents = fileDiff('src/a.test.ts', ["-it.skip('x', () => {});", "+describe('g', () => {", "+  it.skip('x', () => {});", '+});']);
+  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents, body: NO_BODY });
+  assert.deepEqual(r.items, []);
+});
+
+test('an assertion swapped for a matcher that passes almost anything is weakened', () => {
+  for (const weak of ['toBeDefined()', 'toBeTruthy()', 'not.toBeNull()', 'toHaveBeenCalled()', 'toEqual(expect.anything())']) {
+    const contents = fileDiff('src/a.test.ts', ['-  expect(a).toBe(3);', `+  expect(a).${weak};`]);
+    const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents, body: NO_BODY });
+    assert.deepEqual(
+      r.items.map((i) => [i.kind, i.detail]),
+      [['assertions-weakened', '1']],
+      weak,
+    );
+  }
+});
+
+test('a negated call check and a strong rewrite are not weakened', () => {
+  for (const line of ['  expect(spy).not.toHaveBeenCalled();', '  expect(a).toEqual({ id: 3 });']) {
+    const contents = fileDiff('src/a.test.ts', ['-  expect(a).toBe(3);', `+${line}`]);
+    const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents, body: NO_BODY });
+    assert.deepEqual(r.items, [], line);
+  }
+});
+
+test('removing a weak assertion counts once, as removed', () => {
+  const contents = fileDiff('src/a.test.ts', ['   expect(a).toBe(3);', '-  expect(b).toBeDefined();']);
+  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents, body: NO_BODY });
+  assert.deepEqual(
+    r.items.map((i) => i.kind),
+    ['assertions-removed'],
+  );
+});
+
+test('codeOnly blanks comments and strings, keeps lines and Rust lifetimes', () => {
+  const source = "a // expect(x)\nb /* it.skip( */ c 'it.only(' \"d\" `e`";
+  const out = codeOnly(source);
+  assert.equal(out, `a${' '.repeat(13)}\nb${' '.repeat(15)}c '' "" \`\``);
+  assert.equal(out.split('\n')[0].length, source.split('\n')[0].length);
+  const rust = "fn f() {\n    let s: &'static str = \"y\"; assert_eq!(s, \"y\");\n}\n";
+  assert.match(codeOnly(rust, 'tests/d.rs'), /assert_eq!\(s, ""\)/);
+});
+
+test('parseNameStatusZ keeps spaces and both rename paths', () => {
+  assert.deepEqual(parseNameStatusZ('M\0src/my file.test.ts\0R087\0a.test.ts\0src/b c.test.ts\0D\0x.test.ts\0'), [
+    { status: 'M', paths: ['src/my file.test.ts'] },
+    { status: 'R087', paths: ['a.test.ts', 'src/b c.test.ts'] },
+    { status: 'D', paths: ['x.test.ts'] },
+  ]);
+});
+
+test('CLI sees a test commented out with a block comment', () => {
+  const dir = fixtureRepo();
+  writeFileSync(join(dir, 'src/a.test.ts'), "/*\nit('x', () => { expect(1).toBe(1); });\n*/\n");
+  git(dir, 'commit', '-q', '-am', 'comment out');
+  const res = runCli(dir, NO_BODY);
+  assert.equal(res.status, 1);
+  assert.equal(JSON.parse(res.stdout).items[0].kind, 'assertions-removed');
+});
+
+test('CLI handles a test file with a space in its path, renamed and edited', () => {
+  const dir = fixtureRepo();
+  writeFileSync(join(dir, 'src/my file.test.ts'), "it('x', () => {\n  expect(1).toBe(1);\n  expect(2).toBe(2);\n  expect(3).toBe(3);\n});\n");
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'add');
+  git(dir, 'switch', '-q', '-c', 'next');
+  git(dir, 'mv', 'src/my file.test.ts', 'src/our file.test.ts');
+  writeFileSync(join(dir, 'src/our file.test.ts'), "it('x', () => {\n  expect(1).toBe(1);\n  expect(2).toBe(2);\n});\n");
+  git(dir, 'commit', '-q', '-am', 'rename and drop one');
+  const bodyFile = join(dir, '..', `body-${Math.random().toString(16).slice(2)}.md`);
+  writeFileSync(bodyFile, NO_BODY);
+  const res = spawnSync(process.execPath, [cli, '--base', 'topic', '--head', 'next', '--body-file', bodyFile], {
+    cwd: dir,
+    encoding: 'utf8',
+  });
+  assert.equal(res.status, 1, res.stderr);
+  assert.deepEqual(
+    JSON.parse(res.stdout).items.map((i) => [i.kind, i.path, i.detail]),
+    [['assertions-removed', 'src/our file.test.ts', '1']],
+  );
+  assert.match(res.stderr, /src\/our file\.test\.ts/);
 });

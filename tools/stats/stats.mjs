@@ -13,11 +13,14 @@
 
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+// Docs as ci.yml's Scope step decides them: a skill's SKILL.md is never docs.
+import { isDocPath } from '../../templates/scripts/ci-scope/scope.mjs';
 
 const VERDICT_HEAD = /^Reviewed-by:\s*(.+?),\s*head\s+([0-9a-f]{7,40})/;
 const VERDICT_LINE = /^VERDICT:\s*(approve|blocker)\b/;
+// A verdict carried to a new head with the same patch: a comment, not a review session.
+const CARRIED_LINE = /^Same patch at head [0-9a-f]{7,40}\.$/;
 const NUMBERED_ITEM = /^\s*\d+\.\s+\S/;
-const DOCS_PATH = /(^docs\/|\.md$)/;
 
 export function parseVerdict(body) {
   const lines = body.split('\n').map((l) => l.trimEnd());
@@ -32,15 +35,18 @@ export function parseVerdict(body) {
     verdict: verdict ? verdict[1] : 'malformed',
     items: verdict?.[1] === 'blocker' ? lines.filter((l) => NUMBERED_ITEM.test(l)).length : 0,
     notExecuted: lines.some((l) => /^##\s+Not executed/i.test(l)),
+    carried: CARRIED_LINE.test(lines[1] ?? ''),
   };
 }
 
 const hours = (from, to) => (from && to ? +((new Date(to) - new Date(from)) / 36e5).toFixed(1) : null);
 
 export function describePr(pr, { comments, commits, files, failedHeads }) {
-  const verdicts = comments
+  const all = comments
     .map((c) => ({ ...parseVerdict(c.body ?? ''), at: c.created_at }))
     .filter((v) => v.sha);
+  // Review sessions: a carried verdict is counted apart, not as another review.
+  const verdicts = all.filter((v) => !v.carried);
   const firstApprove = verdicts.find((v) => v.verdict === 'approve');
   return {
     number: pr.number,
@@ -48,10 +54,12 @@ export function describePr(pr, { comments, commits, files, failedHeads }) {
     author: pr.user?.login,
     created: pr.created_at,
     merged: pr.merged_at,
+    mergeSha: pr.merge_commit_sha,
     commits: commits.length,
-    docsOnly: files.length > 0 && files.every((f) => DOCS_PATH.test(f.filename)),
+    docsOnly: files.length > 0 && files.every((f) => isDocPath(f.filename)),
     files: files.length,
     verdicts: verdicts.length,
+    carriedVerdicts: all.length - verdicts.length,
     approves: verdicts.filter((v) => v.verdict === 'approve').length,
     blockers: verdicts.filter((v) => v.verdict === 'blocker').length,
     malformed: verdicts.filter((v) => v.verdict === 'malformed').length,
@@ -65,9 +73,14 @@ export function describePr(pr, { comments, commits, files, failedHeads }) {
   };
 }
 
-export function assignReleases(prs, releases) {
+// A PR shipped in the earliest release whose tag reaches its squash commit. Not by time: a
+// release's `created_at` is its commit's date, two seconds before that PR's `merged_at`.
+// `reachable(tag)` gives the set of commit shas the tag reaches.
+export function assignReleases(prs, releases, reachable) {
   const sorted = [...releases].sort((a, b) => a.created_at.localeCompare(b.created_at));
-  for (const pr of prs) pr.release = sorted.find((r) => r.created_at >= pr.merged)?.tag_name ?? null;
+  for (const pr of prs) {
+    pr.release = sorted.find((r) => pr.mergeSha && reachable(r.tag_name).has(pr.mergeSha))?.tag_name ?? null;
+  }
   return prs;
 }
 
@@ -86,6 +99,7 @@ export function summarize(prs) {
     byDependabot: prs.filter((p) => p.author?.startsWith('dependabot')).length,
     docsOnly: prs.filter((p) => p.docsOnly).length,
     reviewSessions: sum(prs, 'verdicts'),
+    carriedVerdicts: sum(prs, 'carriedVerdicts'),
     reviewSessionsOnDocsOnly: sum(prs.filter((p) => p.docsOnly), 'verdicts'),
     reviewsAfterFirstApprove: sum(prs, 'reviewsAfterFirstApprove'),
     prsWithABlocker: prs.filter((p) => p.blockers > 0).length,
@@ -143,7 +157,18 @@ function collect(repo, since, withChecks) {
       failedHeads,
     });
   });
-  assignReleases(prs, ghAll(`repos/${repo}/releases`, 300));
+  // Releases from the window on, each with the commits its tag reaches since a day before
+  // the window (a squash commit is dated at its merge).
+  const releases = ghAll(`repos/${repo}/releases`, 300).filter((r) => r.created_at >= since);
+  const from = new Date(Date.parse(since) - 864e5).toISOString();
+  const cache = new Map();
+  const reachable = (tag) => {
+    if (!cache.has(tag)) {
+      cache.set(tag, new Set(ghAll(`repos/${repo}/commits?sha=${encodeURIComponent(tag)}&since=${from}`, 5000).map((c) => c.sha)));
+    }
+    return cache.get(tag);
+  };
+  assignReleases(prs, releases, reachable);
   prs.sort((a, b) => a.number - b.number);
   return { repo, since, summary: summarize(prs), prs };
 }

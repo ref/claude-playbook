@@ -1,5 +1,28 @@
 {
-  "$comment": "The paths pr-gates protects (AGENTS.md, 'The gates are not part of the work'): a PR that touches one needs a non-empty '## Gates changed' section. `prefixes` match the start of a path, `files` match whole paths. A project adds its own gate files here (its test runner's config, for example); this file is itself under .agents/, so it is protected too.",
-  "prefixes": [".github/workflows/", ".githooks/", ".agents/"],
-  "files": ["AGENTS.md", "CLAUDE.md", ".claude/settings.json"]
+  "prefixes": [
+    ".github/workflows/",
+    ".githooks/",
+    ".agents/",
+    ".claude/",
+    "docs/rules/"
+  ],
+  "files": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".gitleaks.toml",
+    ".gitleaksignore"
+  ],
+  "patterns": [
+    "(^|/)(vitest|jest|playwright)\\.(config|workspace)\\.[cm]?[jt]s$",
+    "(^|/)eslint\\.config\\.[cm]?[jt]s$",
+    "(^|/)\\.eslint(rc(\\.[a-z]+)?|ignore)$",
+    "(^|/)\\.oxlintrc\\.json$",
+    "(^|/)\\.?knip(\\.config)?\\.(jsonc?|[cm]?[jt]s)$",
+    "(^|/)\\.prettierignore$"
+  ],
+  "json": {
+    "package.json": [
+      "scripts"
+    ]
+  }
 }

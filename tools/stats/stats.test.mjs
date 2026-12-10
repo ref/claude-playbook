@@ -6,7 +6,7 @@ const SHA = 'a'.repeat(40);
 
 test('parseVerdict reads an approve', () => {
   const v = parseVerdict(`Reviewed-by: claude/sonnet-5-5, head ${SHA}\n\nAll good.\n\nVERDICT: approve\n`);
-  assert.deepEqual(v, { model: 'claude/sonnet-5-5', sha: SHA, verdict: 'approve', items: 0, notExecuted: false });
+  assert.deepEqual(v, { model: 'claude/sonnet-5-5', sha: SHA, verdict: 'approve', items: 0, notExecuted: false, carried: false });
 });
 
 test('parseVerdict reads the verdict line above an app footer', () => {
@@ -48,15 +48,38 @@ test('describePr counts reviews after the first approve and docs-only PRs', () =
   assert.equal(pr.hoursToMerge, 10);
 });
 
+test('a carried verdict is not another review session', () => {
+  const carried = { body: `Reviewed-by: claude/s, head ${SHA}\nSame patch at head ${SHA}.\nVERDICT: approve`, created_at: '2026-12-01T05:00:00Z' };
+  const first = { body: `Reviewed-by: claude/s, head ${SHA}\nVERDICT: approve`, created_at: '2026-12-01T02:00:00Z' };
+  const pr = describePr({ number: 3, created_at: 'x', merged_at: 'y' }, { comments: [first, carried], commits: [], files: [], failedHeads: 0 });
+  assert.equal(pr.verdicts, 1);
+  assert.equal(pr.carriedVerdicts, 1);
+  assert.equal(pr.reviewsAfterFirstApprove, 0);
+});
+
+test('a skill file and AGENTS.md are not docs, as ci.yml decides', () => {
+  for (const filename of ['.agents/skills/review/SKILL.md', '.claude/skills/ship/SKILL.md']) {
+    const pr = describePr({ number: 4, created_at: 'x', merged_at: 'y' }, { comments: [], commits: [], files: [{ filename }], failedHeads: 0 });
+    assert.equal(pr.docsOnly, false, filename);
+  }
+});
+
 test('a PR with a code file is not docs-only', () => {
   const pr = describePr({ number: 2, created_at: 'x', merged_at: 'y' }, { comments: [], commits: [], files: [{ filename: 'src/a.ts' }, { filename: 'docs/a.md' }], failedHeads: 0 });
   assert.equal(pr.docsOnly, false);
 });
 
-test('assignReleases picks the first release after the merge, and summarize groups by it', () => {
+test('assignReleases picks the earliest release that reaches the squash commit, and summarize groups by it', () => {
+  // v1's commit is PR a's own squash commit, dated two seconds before a's merged_at.
+  const reach = { v1: new Set(['a']), v2: new Set(['a', 'b']) };
   const prs = assignReleases(
-    [{ merged: '2026-12-01T00:00:00Z' }, { merged: '2026-12-03T00:00:00Z' }, { merged: '2026-12-09T00:00:00Z' }],
+    [
+      { merged: '2026-12-02T00:00:02Z', mergeSha: 'a' },
+      { merged: '2026-12-03T00:00:00Z', mergeSha: 'b' },
+      { merged: '2026-12-09T00:00:00Z', mergeSha: 'c' },
+    ],
     [{ tag_name: 'v2', created_at: '2026-12-04T00:00:00Z' }, { tag_name: 'v1', created_at: '2026-12-02T00:00:00Z' }],
+    (tag) => reach[tag],
   );
   assert.deepEqual(prs.map((p) => p.release), ['v1', 'v2', null]);
   const s = summarize(prs);
