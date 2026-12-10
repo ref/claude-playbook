@@ -9,8 +9,8 @@ name: Release
 # very image the smoke tested and pushes it to the registry under its build number. Job
 # `deploy` points the moving `:release` tag at it, tells the host to pull, waits until the
 # site reports the new version, and only then creates the tag and the GitHub Release; when
-# the site never reports it, `deploy` points `:release` back where it was, so a restart of
-# the host cannot start the build that failed. Third-party code and a write token never
+# the deploy fails before the host is called, `deploy` points `:release` back where it
+# was. A release is never re-run: each one is a fresh dispatch. Third-party code and a write token never
 # share a job. Residual risk,
 # accepted: the image is built in `verify`, so code that already runs there could still
 # taint it. Red in `verify` or `publish`: production is untouched. Red in `deploy`: see the
@@ -68,10 +68,16 @@ jobs:
     # ADAPT: a project whose tests need a database adds the same `services:` block as ci.yml.
     steps:
       # A dispatch can pick any ref in the UI; production comes from the trunk only.
-      - name: Refuse any ref but the trunk
+      # A re-run (`gh run rerun`, the Re-run button) repeats an old dispatch, and an agent can
+      # start one: a release is a fresh "Run workflow" only, the human's click.
+      - name: Refuse any ref but the trunk, and a re-run
         run: |
           if [ "$GITHUB_REF" != "refs/heads/{{DEFAULT_BRANCH}}" ]; then
             echo "::error::A release is cut from {{DEFAULT_BRANCH}} only; this run is on $GITHUB_REF."
+            exit 1
+          fi
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "::error::A release is never re-run; press Run workflow again (docs/RUNBOOK.md, Releasing). Production is untouched by this attempt."
             exit 1
           fi
 
@@ -231,10 +237,16 @@ jobs:
     env:
       VERSION: ${{ needs.verify.outputs.version }}
     steps:
-      - name: Refuse any ref but the trunk
+      # A re-run (`gh run rerun`, the Re-run button) repeats an old dispatch, and an agent can
+      # start one: a release is a fresh "Run workflow" only, the human's click.
+      - name: Refuse any ref but the trunk, and a re-run
         run: |
           if [ "$GITHUB_REF" != "refs/heads/{{DEFAULT_BRANCH}}" ]; then
             echo "::error::A release is cut from {{DEFAULT_BRANCH}} only; this run is on $GITHUB_REF."
+            exit 1
+          fi
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "::error::A release is never re-run; press Run workflow again (docs/RUNBOOK.md, Releasing). Production is untouched by this attempt."
             exit 1
           fi
 
@@ -270,10 +282,16 @@ jobs:
     env:
       VERSION: ${{ needs.verify.outputs.version || inputs.version }}
     steps:
-      - name: Refuse any ref but the trunk
+      # A re-run (`gh run rerun`, the Re-run button) repeats an old dispatch, and an agent can
+      # start one: a release is a fresh "Run workflow" only, the human's click.
+      - name: Refuse any ref but the trunk, and a re-run
         run: |
           if [ "$GITHUB_REF" != "refs/heads/{{DEFAULT_BRANCH}}" ]; then
             echo "::error::A release is cut from {{DEFAULT_BRANCH}} only; this run is on $GITHUB_REF."
+            exit 1
+          fi
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "::error::A release is never re-run; press Run workflow again (docs/RUNBOOK.md, Releasing). Production is untouched by this attempt."
             exit 1
           fi
 
@@ -305,9 +323,14 @@ jobs:
             echo "::error::No image $IMAGE:$VERSION. Production is untouched."
             exit 1
           fi
-          previous=$(docker buildx imagetools inspect "$IMAGE:release" --format '{{json .Manifest}}' 2> /dev/null | jq -r '.digest // empty' || true)
+          previous=$(docker buildx imagetools inspect "$IMAGE:release" --format '{{json .Manifest}}' | jq -r '.digest // empty' || true)
           echo "digest=$previous" >> "$GITHUB_OUTPUT"
-          echo "The release tag pointed at ${previous:-nothing yet}."
+          if [ -z "$previous" ]; then
+            # Before the first release there is no tag; after it, a registry error reads the same.
+            echo "::warning::Could not read where $IMAGE:release points (no tag yet, or a registry error above). If this run's deploy fails, the release tag is NOT put back."
+          else
+            echo "The release tag pointed at $previous."
+          fi
           docker buildx imagetools create -t "$IMAGE:release" "$IMAGE:$VERSION"
 
       # ── Deploy ─────────────────────────────────────────────────────────────────────
@@ -320,10 +343,14 @@ jobs:
         env:
           HOOK: ${{ secrets.DEPLOY_WEBHOOK }}
         run: |
+          # From the first call on, the host may pull: `Put the release tag back` must not
+          # undo a tag the host was already told to run.
+          echo "fired=false" >> "$GITHUB_OUTPUT"
           if [ -z "$HOOK" ]; then
             echo "::error::DEPLOY_WEBHOOK is not set (docs/RUNBOOK.md, Releasing). Production is untouched; the image is pushed and the release tag goes back where it was."
             exit 1
           fi
+          echo "fired=true" >> "$GITHUB_OUTPUT"
           if ! curl -sS --fail-with-body --connect-timeout 10 --max-time 60 -X POST "$HOOK"; then
             echo "::error::The deploy webhook refused the call. Production may be half deployed: read /api/version and the application's log, roll back if the site is broken."
             exit 1
@@ -348,11 +375,14 @@ jobs:
           echo "::error::$SITE_URL/api/version did not report build $VERSION within 5 minutes. Production may already run the new image with its migrations applied: read /api/version and the application's log, roll back if the site is broken."
           exit 1
 
-      # The site never reported this version: `:release` goes back to the image it pointed
-      # at, so the host's next restart (a crash, a reboot) does not start the build that
-      # failed. What the host runs right now is what the error above says to check.
+      # The deploy failed before any webhook call: the host was told nothing, so `:release`
+      # goes back to the image it pointed at and the host's next restart (a crash, a reboot)
+      # starts what it ran before. Once a call went out, the tag stays: the host may already
+      # run the new image (a wait that failed on a stale probe), and a tag put back would
+      # quietly downgrade it on the next restart. A broken site is then the human's
+      # rollback, which the error above asks for.
       - name: Put the release tag back
-        if: ${{ failure() && steps.previous.outputs.digest != '' && (steps.deploy.outcome == 'failure' || steps.wait.outcome == 'failure') }}
+        if: ${{ failure() && steps.previous.outputs.digest != '' && steps.deploy.outcome == 'failure' && steps.deploy.outputs.fired != 'true' }}
         env:
           PREVIOUS: ${{ steps.previous.outputs.digest }}
         run: |

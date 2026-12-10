@@ -214,16 +214,23 @@ is the one read they get.
 - **The run deploys itself.** After the image is pushed, job `deploy` points `release` at
   it, calls the deploy webhook, then polls `<site>/api/version` until it answers the new
   number (5 minutes). Only then does it create the tag and the Release. A release with no
-  tag and no Release is therefore a release that did not reach the site. When the webhook
-  or the wait fails, the step **Put the release tag back** points `release` at the image
-  it pointed at before, so a restart of the host starts the last good build.
+  tag and no Release is therefore a release that did not reach the site. When the deploy
+  fails before any webhook call (a missing secret), the step **Put the release tag back**
+  points `release` at the image it pointed at before. Once a webhook call went out, the
+  tag stays on the new build even when the run goes red: the host may already run it, and
+  a tag put back would quietly downgrade it on the next restart. A broken site is then
+  your rollback (below). The tag is not put back either when the run could not read where
+  `release` pointed (a warning in the step that moves it says so).
+- **A release is never re-run.** The Re-run buttons (and `gh run rerun`) make every job
+  fail at its first step; press **Run workflow** again instead. A new release from the
+  trunk goes through, since a failed one created no tag; to redeploy a version that is
+  already tagged, use a rollback to it.
 - **Red means different things by where it happened.** In job `verify` (verification,
   build, smoke) or `publish` (the image push) production is untouched. In job `deploy`,
   before the step **Deploy**, it is untouched too (a missing secret, a rollback to a version
   with no image). From **Deploy** on, production may already run the new image with its
   migrations applied: open `<site>/api/version`, read the application's log, and roll back
-  if the site is broken (the tag is back on the old image, but a running container stays
-  until the host restarts it). The failing step's error says the same.
+  if the site is broken. The failing step's error says the same.
 - **Rolling back**: Actions → **Release** → Run workflow, `version` = the build number to
   return to (the previous release, or any earlier one; `git tag -l 'v*'` lists them). It
   runs no verification and no build: it points `:release` at that version's image, fires
