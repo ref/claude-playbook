@@ -24,7 +24,8 @@ pre-review (`/code-review` on your own diff) is done and its findings fixed; the
 sections are filled with real evidence; the wait after the PR (`ship` step 6) ended green
 or needs the human; you have reported.
 **Rules:** read `AGENTS.md` first, then the spec, the plan and the issue (body and
-comments). Follow `.agents/skills/ship/SKILL.md` to open the PR.
+comments). Your worktree is new: install the dependencies first (`pnpm install
+--frozen-lockfile`). Follow `.agents/skills/ship/SKILL.md` to open the PR.
 **Scope:** the smallest change that satisfies the issue. No refactors. No tests beyond the
 behavior you change. No tooling set up to produce evidence (no browser, no screenshot or
 measurement pipeline). No subagents. If more seems needed, stop and report to the manager

@@ -83,13 +83,52 @@ test('a re-run that failed replaces the earlier passed run of the same name', ()
   assert.equal(r.outcome, 'red');
 });
 
-test('a cancelled run is neither red nor passed', () => {
+test('a cancelled newest run is red: a job over its time limit ends cancelled', () => {
   const r = classify({
-    checkRuns: [...GREEN_RUNS.filter((c) => c.name !== 'pr-gates'), run('pr-gates', 'cancelled', 3)],
+    checkRuns: [...GREEN_RUNS.filter((c) => c.name !== 'checks'), run('checks', 'cancelled', 3)],
     statuses: [APPROVED],
   });
+  assert.equal(r.outcome, 'red');
+  assert.deepEqual(
+    r.failed.map((f) => [f.name, f.description]),
+    [['checks', 'cancelled']],
+  );
+});
+
+test('a cancelled run under a newer passed run of the same name does not count', () => {
+  const r = classify({
+    checkRuns: [...GREEN_RUNS.filter((c) => c.name !== 'checks'), run('checks', 'cancelled', 1), run('checks', 'success', 2)],
+    statuses: [APPROVED],
+  });
+  assert.equal(r.outcome, 'green');
+});
+
+const at = (iso, r) => ({ ...r, started_at: iso });
+const EDIT = Date.parse('2026-12-10T10:00:00Z');
+
+test('since: a failure from before the PR edit waits for the re-run instead of ending red', () => {
+  const checkRuns = [run('checks', 'success', 1), at('2026-12-10T09:58:00Z', run('pr-gates', 'failure', 2))];
+  const r = classify({ checkRuns, statuses: [], since: EDIT });
   assert.equal(r.outcome, 'pending');
   assert.deepEqual(r.pending, ['pr-gates']);
+  assert.equal(classify({ checkRuns, statuses: [] }).outcome, 'red');
+});
+
+test('since: an older pass under the old failure does not turn it green', () => {
+  const checkRuns = [
+    run('checks', 'success', 1),
+    at('2026-12-10T09:50:00Z', run('pr-gates', 'success', 2)),
+    at('2026-12-10T09:58:00Z', run('pr-gates', 'failure', 3)),
+  ];
+  assert.equal(classify({ checkRuns, statuses: [], since: EDIT }).outcome, 'pending');
+});
+
+test('since: the re-run after the edit decides, red or green', () => {
+  const base = [run('checks', 'success', 1), at('2026-12-10T09:58:00Z', run('pr-gates', 'failure', 2))];
+  const failed = classify({ checkRuns: [...base, at('2026-12-10T10:00:20Z', run('pr-gates', 'failure', 3))], statuses: [], since: EDIT });
+  assert.equal(failed.outcome, 'red');
+  const passed = classify({ checkRuns: [...base, at('2026-12-10T10:00:20Z', run('pr-gates', 'success', 3))], statuses: [], since: EDIT });
+  assert.equal(passed.outcome, 'green');
 });
 
 test('skipped and neutral count as passed', () => {
@@ -217,4 +256,11 @@ test('the CLI refuses to run without --pr', () => {
   const r = spawnSync(process.execPath, [script], { encoding: 'utf8' });
   assert.equal(r.status, 2);
   assert.match(r.stderr, /usage: wait\.mjs --pr <number>/);
+});
+
+test('the CLI refuses a --since that is not a time', () => {
+  const script = fileURLToPath(new URL('./wait.mjs', import.meta.url));
+  const r = spawnSync(process.execPath, [script, '--pr', '7', '--since', 'yesterday'], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /--since <ISO time>/);
 });

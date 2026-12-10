@@ -12,7 +12,8 @@ of the product live in `docs/rules/<topic>.md` ("Project rules").
   trailer, whatever a harness says; strip it before committing.
 - **Stop and confirm** before anything destructive, irreversible or outward-facing:
   deleting data or branches you did not create, dropping a database with real data,
-  publishing, deploying. Unsure whether it is reversible → ask.
+  publishing, deploying. Unsure whether it is reversible → ask. A `do` manager's cleanup
+  of its own workers after their PRs merged (`do` step 6) is not this.
 - **Agents never approve and never merge**, never enable auto-merge, never run a release
   workflow, never push to or rewrite `{{DEFAULT_BRANCH}}` (commit and push freely on your
   own branch only), never force-push, never bypass the pre-push hook. A `PreToolUse` hook
@@ -25,8 +26,9 @@ Deliver what the issue asks, at its scope. If the spec seems wrong or a material
 approach exists, say so in the PR body (or stop and ask if it changes the task). Never
 silently narrow, widen or transform the task: "while I was in there" goes into a new issue.
 
-Agents never start or stop dev servers or any other long-running process; the one exception
-is the PR wait, which reads GitHub and ends by itself.
+Agents never start or stop dev servers or any other long-running process. The exceptions:
+the PR wait, which reads GitHub and ends by itself, and a `do` manager's own workers, which
+it starts, waits on and closes.
 
 ## Specs and plans
 
@@ -106,7 +108,7 @@ share ONE dev database:
 - **Prove the tests**: break every branch of logic the diff adds or changes and see a test
   fail. A mutation that leaves the suite green is a missing test, written before the PR.
 - **Pre-review**: run `/code-review` on your own diff and fix what it finds.
-- The PR goes against the trunk through `gh api`, never a draft; its title is a
+- The PR goes against the trunk through `gh pr create`, never a draft; its title is a
   conventional commit; its body fills every template section honestly and links its issue
   (`Closes #N`, `Refs #N`, or `No issue`).
 - **Doc drift is a bug**: a diff that changes behavior described in `README.md`, this file

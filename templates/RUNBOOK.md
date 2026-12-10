@@ -10,8 +10,8 @@ not say, that is a bug in this page: file it.
 
 ## Daily development
 
-Four touchpoints, and only four: you answer the manager's planning questions, you say
-"go", you hand-test, you approve and merge.
+Four touchpoints, and only four: you answer the manager's planning questions, you have the
+spec reviewed and merge it, you hand-test, you approve and merge.
 
 - **Picking the model**. The model names and effort levels are in `.agents/routing.md`,
   the one file that carries them; this page names only its rows. Set both in the session
@@ -30,11 +30,15 @@ Four touchpoints, and only four: you answer the manager's planning questions, yo
   That session is the manager: it reads `AGENTS.md` and issue #n including its comments,
   decides what the issue needs (a spec and plan first, one question first, or a worker
   right away), and reports back. For substantial work it interviews you, writes the spec and
-  the plan, files the sub-issues and gives you a brief of at most 150 words; you reply "go".
+  the plan, files the sub-issues and gives you a brief of at most 150 words. You run
+  `/review <pr>` on the spec PR in a fresh session, merge it, and tell the manager
+  `merged #<pr>`: only then do the workers start.
   Filing a two-line issue is fine: `/do` grows it when its turn comes.
 - **Hand-testing**: the manager tells you `PR #n ready, test: …`. The PR body's
-  `## How to test by hand` has at most five steps. Pull the branch locally, or test in the
-  worker's own folder, `.claude/worktrees/<name>` (its `.env.local` is already there).
+  `## How to test by hand` has at most five steps. Test in the worker's own folder,
+  `.claude/worktrees/<name>`: it is on the PR's branch and its `.env.local` is already
+  there. Do not switch branches in the main checkout while a manager runs there: the
+  branch changes under it.
 - **Where are we**: `/status` in any local session answers in the chat: umbrellas with
   their checklists, PRs by stage with their verdicts, open issues.
 - **Keeping the playbook current**: `/playbook-update` syncs this repository against the

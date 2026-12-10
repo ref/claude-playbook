@@ -24,14 +24,17 @@ you may write freely. Two standing cases:
 
 - An existing `.claude/settings.json` is MERGED, never replaced: the template owns only the
   `attribution` keys (`commit` and `pr` empty: no trailer in commits, no footer in PR
-  bodies; `sessionUrl: false`: no claude.ai session link in commits and PR bodies), one
-  allow rule and one `PreToolUse` hook (`.agents/scripts/guard/guard.mjs`, which refuses
+  bodies; `sessionUrl: false`: no claude.ai session link in commits and PR bodies), its
+  allow rules and one `PreToolUse` hook (`.agents/scripts/guard/guard.mjs`, which refuses
   the commands `AGENTS.md` leaves to the human); the repository's own settings, permissions
-  and hooks beside them (its own `PreToolUse` hooks included) are untouched. The
-  allow rule names one file, the PR wait that `ship` runs in the background
-  (`node .agents/scripts/pr-wait/wait.mjs`), so a permission prompt never stalls it; never a
-  wildcard such as `node .agents/scripts/*`, which would also match
-  `node .agents/scripts/../../anything`.
+  and hooks beside them (its own `PreToolUse` hooks included) are untouched. The allow
+  rules keep a worker in a background tab from stalling on a permission prompt. One names
+  one file, the PR wait that `ship` runs in the background
+  (`node .agents/scripts/pr-wait/wait.mjs`); never a wildcard such as
+  `node .agents/scripts/*`, which would also match `node .agents/scripts/../../anything`.
+  The others are the `gh` commands the skills write to GitHub with (`gh pr create`,
+  `gh pr edit`, `gh pr comment`, `gh issue create`, `gh issue edit`, `gh issue comment`)
+  and `gh run watch`; `gh pr merge` stays out, and the guard refuses it anyway.
 - An occupied `core.hooksPath` (husky, lefthook) is never re-pointed: offer chaining
   (`sh .githooks/pre-push "$@" < /dev/stdin`) or moving the hook into their directory, and
   say plainly that until resolved nothing blocks a direct push locally.

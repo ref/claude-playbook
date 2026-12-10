@@ -8,12 +8,17 @@ import { pathToFileURL } from 'node:url';
 // The two merge gates of AGENTS.md "Getting to the trunk".
 export const REQUIRED = ['checks', 'pr-gates'];
 
-const FAILED = new Set(['failure', 'timed_out', 'startup_failure', 'action_required']);
+// `cancelled` is red too: the newest run of a check on the waited head is cancelled when its
+// job ran out of time (a hung test) or a person stopped it. A run cancelled because a newer
+// push replaced it belongs to an older head, which this wait never judges.
+const FAILED = new Set(['failure', 'timed_out', 'startup_failure', 'action_required', 'cancelled']);
 const PASSED = new Set(['success', 'neutral', 'skipped']);
 
 // checkRuns: the head's check runs (REST shape). statuses: the latest status per context,
-// as the combined-status endpoint returns them.
-export function classify({ checkRuns, statuses }) {
+// as the combined-status endpoint returns them. since (ms, optional): a check whose newest
+// run failed and started before it counts as still running. A PR edit re-runs `pr-gates`
+// on the same head, and until the new run appears the old failure is the newest one.
+export function classify({ checkRuns, statuses, since }) {
   // A re-run is a new check run with the same name; only the latest one counts.
   const latest = new Map();
   for (const run of checkRuns) {
@@ -25,6 +30,7 @@ export function classify({ checkRuns, statuses }) {
   for (const run of latest.values()) {
     if (run.status !== 'completed') continue;
     if (FAILED.has(run.conclusion)) {
+      if (since !== undefined && Date.parse(run.started_at) < since) continue;
       failed.push({ name: run.name, kind: 'check', description: run.conclusion, url: run.html_url ?? '' });
     } else if (PASSED.has(run.conclusion)) {
       passed.add(run.name);
@@ -46,7 +52,7 @@ export function classify({ checkRuns, statuses }) {
 // api: { pull(pr) -> { state, merged, headSha }, checkRuns(sha), statuses(sha) }; any of
 // them may throw. sha: the head this wait is for; while the PR shows another head (GitHub
 // not caught up with the push yet) nothing is judged, and after movedGraceMs it is `moved`.
-export async function waitFor({ pr, sha, api, sleep, now, intervalMs, timeoutMs, movedGraceMs, maxErrors = 5, log = () => {} }) {
+export async function waitFor({ pr, sha, since, api, sleep, now, intervalMs, timeoutMs, movedGraceMs, maxErrors = 5, log = () => {} }) {
   const start = now();
   let errors = 0;
   let mismatchSince = null;
@@ -62,7 +68,7 @@ export async function waitFor({ pr, sha, api, sleep, now, intervalMs, timeoutMs,
         if (now() - mismatchSince >= movedGraceMs) return { outcome: 'moved', pr, sha: pull.headSha, expected: sha };
       } else {
         mismatchSince = null;
-        const result = classify({ checkRuns: await api.checkRuns(pull.headSha), statuses: await api.statuses(pull.headSha) });
+        const result = classify({ checkRuns: await api.checkRuns(pull.headSha), statuses: await api.statuses(pull.headSha), since });
         if (result.outcome !== 'pending') return { ...result, pr, sha: pull.headSha };
         pending = result.pending;
         const report = `waiting for ${pending.join(', ')}`;
@@ -95,7 +101,7 @@ const restApi = {
       '--paginate',
       `repos/{owner}/{repo}/commits/${sha}/check-runs?per_page=100`,
       '--jq',
-      '.check_runs[] | {id, name, status, conclusion, html_url}',
+      '.check_runs[] | {id, name, status, conclusion, html_url, started_at}',
     ]);
     return out.split('\n').filter(Boolean).map((line) => JSON.parse(line));
   },
@@ -104,7 +110,8 @@ const restApi = {
   },
 };
 
-const USAGE = 'usage: wait.mjs --pr <number> [--sha <head sha>] [--interval <seconds, 30>] [--timeout <minutes, 30>]';
+const USAGE =
+  'usage: wait.mjs --pr <number> [--sha <head sha>] [--since <ISO time>] [--interval <seconds, 30>] [--timeout <minutes, 30>]';
 
 function parseArgs(argv) {
   const args = {};
@@ -121,13 +128,15 @@ async function main(argv) {
   const pr = Number(args?.pr);
   const interval = Number(args?.interval ?? 30);
   const timeout = Number(args?.timeout ?? 30);
-  if (!Number.isInteger(pr) || pr <= 0 || !(interval > 0) || !(timeout > 0)) {
+  const since = args?.since === undefined ? undefined : Date.parse(args.since);
+  if (!Number.isInteger(pr) || pr <= 0 || !(interval > 0) || !(timeout > 0) || Number.isNaN(since)) {
     console.error(USAGE);
     return 2;
   }
   const result = await waitFor({
     pr,
     sha: args.sha,
+    since,
     api: restApi,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => Date.now(),

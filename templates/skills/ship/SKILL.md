@@ -9,8 +9,9 @@ the outcome. Run this when the work is done and committed.
 
 **`AGENTS.md` "Getting to the trunk" holds the rules; this file is the procedure.** Where a
 rule in the two disagrees, `AGENTS.md` wins and this file is the bug. A red step
-stops the ship; it is never skipped. Every GitHub call is `gh api` (REST), and there are
-no draft PRs.
+stops the ship; it is never skipped. GitHub reads go through `gh api` (REST); the PR is
+opened and edited with `gh pr create` and `gh pr edit`, which a permission setup can allow
+without allowing every API write. There are no draft PRs.
 
 Find the trunk, the base of every PR:
 
@@ -49,7 +50,9 @@ test, declare it under `## Tests changed` in step 5.
 Then break your own code. A code PR gets no reviewer, and a test that stays green when the
 new logic is broken pins nothing. For every branch of logic the diff adds or changes (a
 condition, a filter, an ordering, a fallback, a query clause), break it the way a plausible
-bug would, run the tests that cover it and see one fail, then revert at once. Break it
+bug would, run the tests that cover it and see one fail, then revert at once by editing
+the code back (not `git restore` or `git checkout --`, which may stop on a permission
+prompt). Break it
 three ways where the diff touches error handling, ordering or concurrency. A mutation that
 leaves every test green is a missing test: write it, see it fail on the mutation, keep it.
 `git status` must be as clean afterwards as before. Not for docs, config or a pure
@@ -70,7 +73,9 @@ forbidden to you.
 Write the body to a scratch file outside the repository, following
 `.github/pull_request_template.md` section by section, then:
 
-    gh api -X POST repos/{owner}/{repo}/pulls -f title='<title>' -f head=<branch> -f base=<trunk> -F body=@<scratch file>
+    gh pr create --base <trunk> --head <branch> --title '<title>' --body-file <scratch file>
+
+It prints the new PR's URL; the number is its last part.
 
 If a PR already exists for this branch, the push updated it: do not open a second one.
 
@@ -127,28 +132,42 @@ You are woken when it ends. Its last line is one JSON object; act on `outcome`:
 - **`red`**: before any fix, check the trunk (`AGENTS.md` "After the PR is open"), with the
   trunk's name you resolved at the top in place of `<trunk>`:
 
-      gh api "repos/{owner}/{repo}/actions/workflows/ci.yml/runs?branch=<trunk>&event=push&per_page=10" --jq '[.workflow_runs[] | select(.conclusion != "cancelled")][0] | .status + " " + (.conclusion // "") + " " + .html_url'
+      gh api "repos/{owner}/{repo}/actions/workflows/ci.yml/runs?branch=<trunk>&event=push&per_page=10" --jq '[.workflow_runs[] | select(.conclusion != "cancelled")][0] | "\(.id) \(.status) \(.conclusion // "") \(.html_url)"'
 
   (`null` printed or a jq error: no finished run exists; go on with the fix rounds below.)
 
   Cancelled runs are skipped: the `concurrency` group cancels a trunk run when the next
   merge lands. A status other than `completed` (`queued`, `in_progress`, `waiting`,
-  `pending`): run it again a minute later until it is. `completed failure`: the trunk is
+  `pending`): wait for that run in the background (`gh run watch <id> --interval 30 >
+  /dev/null`, the Bash tool's `run_in_background`; never `sleep`), then run the query
+  again. `completed failure`: the trunk is
   red, so call the human with `PR #<n> red because the trunk is red: <run url>` and stop;
   no fix round is spent. Resumed after the trunk is green: `git merge origin/<trunk>`,
   gate, push, wait again, still no fix round. `completed success`: the fix rounds below.
   The open `master-red` issue is not the signal; it can outlive its red.
 
-  Each entry of `failed` has a `name`, a `kind` and a `url`.
-  - `kind: check`: save the failed job's log to a scratch file outside the repository
-    (`gh api repos/{owner}/{repo}/actions/jobs/<job id>/logs --allow-escape-sequences > <scratch file>`,
-    the job id is the last number of `url`; a log runs to hundreds of KB), read its
-    `##[error]` lines and its end, fix the code.
-  - `kind: status`, or a check that failed before running any of your code: a gate's own
-    error, not yours to fix. Call the human.
+  Each entry of `failed` has a `name`, a `kind`, a `description` (the conclusion) and a
+  `url`. Save a failed check's log to a scratch file outside the repository
+  (`gh api repos/{owner}/{repo}/actions/jobs/<job id>/logs --allow-escape-sequences > <scratch file>`,
+  the job id is the last number of `url`; a log runs to hundreds of KB) and read its
+  `##[error]` lines and its end.
+  - **`checks`**: fix the code. `cancelled` there means the job ran out of time, usually
+    a test that never ends: find the hang, do not raise the limit.
+  - **`pr-gates`** never runs your code: it checks the PR's title, its body sections, its
+    issue link, the tests it weakens and the gates it changes. A title, a section or a link
+    is fixed on the PR itself: write the corrected body to the scratch file, note the time
+    (`date -u +%Y-%m-%dT%H:%M:%SZ`), then `gh pr edit <n> --title '<title>' --body-file
+    <scratch file>`. The edit re-runs `pr-gates` on the same head with no push: start the
+    wait with `--since <that time>` added, which ignores the failures from before it. A
+    test or gate change it flags is declared in the body when it is meant (`## Tests
+    changed`, `## Gates changed`) and undone in the code when it is not. Never edit a gate
+    to pass it.
+  - `kind: status`, or a check that failed before running any of your code (checkout,
+    setup): not yours to fix. Call the human.
 
-  Then gate (step 3), commit, push, and start the wait again. Count the rounds: after the
-  third fix push, a further `red` is not fixed; call the human with what is still red.
+  Then gate (step 3), commit, push (a PR edit alone needs none of the three), and start
+  the wait again. Count the rounds, a PR edit included: after the third fix, a further
+  `red` is not fixed; call the human with what is still red.
 - **`green`**: call the human. Report `PR #<n> merged` when the human enabled auto-merge and
   the PR is merged (`gh api repos/{owner}/{repo}/pulls/<n> --jq .merged` prints `true`), else
   `PR #<n> ready to merge`; on a spec or gates PR, `PR #<n> green, needs your review before

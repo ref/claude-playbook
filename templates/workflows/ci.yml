@@ -156,8 +156,12 @@ jobs:
         if: steps.scope.outputs.code == 'true'
         run: pnpm run build
 
+      # Its own limit, under the job's: a hung test then FAILS the step, a red that the PR
+      # wait and the master-red job act on. A job over its limit ends `cancelled`, which
+      # the master-red job cannot tell from a run a newer push replaced.
       - name: Test
         if: steps.scope.outputs.code == 'true'
+        timeout-minutes: 10
         run: pnpm test
 
   # A red trunk is everyone's red: the human does not watch GitHub, so a failed push run

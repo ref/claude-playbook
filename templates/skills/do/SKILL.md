@@ -16,12 +16,14 @@ spec (step 3). You are restartable: the umbrella issue, the PRs and the
 committed docs are the state, never your context.
 
 `AGENTS.md` holds the rules and this file the procedure. Where a rule in the two
-disagrees, `AGENTS.md` wins and this file is the bug. Every GitHub call below is `gh api`
-(REST), the form that works in every runtime; `{owner}` and `{repo}` are filled in by `gh`
-itself.
+disagrees, `AGENTS.md` wins and this file is the bug. GitHub reads below go through
+`gh api` (REST), whose `{owner}` and `{repo}` `gh` fills in itself; writes go through `gh`'s
+own commands (`gh issue create`, `gh issue edit`, `gh issue comment`), which a permission
+setup can allow without allowing every API write. Long texts go in a scratch file outside
+the repository, passed as `--body-file`.
 
-The human is pulled in at exactly four points: your planning questions, "go", the hand
-test, the merge.
+The human is pulled in at exactly four points: your planning questions, the spec PR's
+review and merge, the hand test, the merge.
 
 ## 1. Read the rules
 
@@ -72,7 +74,7 @@ Three outcomes:
 2. **Small but unsettled** → ask first, in this session, questions one at a time with the
    app's question dialog, each with the options and what they cost and your pick ("Options
    and their cost" below). When the shape is agreed, write it as a comment on the issue
-   ("decided: …") and do it yourself as in 1.
+   ("decided: …", `gh issue comment <issue> --body-file <file>`) and do it yourself as in 1.
 3. **Substantial** → step 4: spec and plan first. If the issue links a committed spec, read
    it and its plan and go to step 5 for the next unfinished phase instead. Child workers
    exist only for this case, a plan with phases.
@@ -100,6 +102,11 @@ the smallest, say so before you start.
 
 ## 4. Spec and plan
 
+A spec and a plan are the discussion row of `.agents/routing.md`. If this session runs on
+the task row, say so in one line before the interview ("a spec is discussion work: switch
+with `/model` and `/effort` to the discussion row") and go on with whatever the human
+picks.
+
 You write both, in this session, from an interview: never delegated. Use a brainstorming
 skill if one is installed; otherwise explore the context, ask one question at a time,
 propose two or three approaches with trade-offs and a recommendation, and get the design
@@ -123,18 +130,26 @@ before any approach or mockup, and every approach carries its cost.
   expensive ones. Nothing starts that reviewer automatically: tell the human the spec PR
   needs `/review <pr>` in a fresh session (any model or runtime) before the merge. Fix the
   blockers the verdict lists, push, and tell the human the new head needs a new review.
-- File one sub-issue per phase (`gh api -X POST repos/{owner}/{repo}/issues`), each linking
-  the spec and carrying `Refs #<issue>`. Edit the seed into the umbrella: a checklist, one
-  line per sub-issue in exactly the form `- [ ] #<n> — <title>` (the merge workflow ticks
-  lines by that number), and a comment linking spec and plan.
+- File one sub-issue per phase (`gh issue create --title '<title>' --body-file <file>`,
+  which prints the new issue's URL), each linking the spec and carrying `Refs #<issue>`.
+  Edit the seed into the umbrella (`gh issue edit <issue> --body-file <file>`): a
+  checklist, one line per sub-issue in exactly the form `- [ ] #<n> — <title>` (the merge
+  workflow ticks lines by that number), and a comment linking spec and plan
+  (`gh issue comment`).
 
 ### The human brief
 
 Then stop and write the human brief in the chat: at most 150 words, plain words, what
 changes for the user of the product and what the human will be asked to test. A mockup in
 the artifact pane only when the human chose options and a mockup first ("Options and
-mockups: ask first"). The human reads the brief, never the spec.
-Wait for "go".
+mockups: ask first"). The human reads the brief, never the spec. End it with what comes
+next: the spec PR's review (`/review <pr>` in a fresh session), its merge, then
+`merged #<pr>` to you.
+
+Wait for that. No worker starts while the spec PR is open, whatever the human says: a
+worker cuts its branch from the trunk and reads the spec and the plan there, so before the
+merge it builds from files that do not exist yet. Check before step 5:
+`gh api repos/{owner}/{repo}/pulls/<pr> --jq .merged` prints `true`.
 
 ## 5. Spawning
 
@@ -145,8 +160,12 @@ Fill `.agents/worker-brief.md` for each sub-issue. Model and effort come from
 `.agents/routing.md` (its worker row, unless you state a reason in the brief). Never drop the brief's **Scope** cap: the smallest change that satisfies the issue,
 no refactors, no tests beyond the behavior changed, no tooling set up to produce evidence,
 no subagents, and stop and report when more seems needed. Start workers in parallel only
-where the plan marks phases independent; serial otherwise, each after the previous PR is
-open.
+where the plan marks phases independent. Otherwise a phase starts after the PR of the
+phase it builds on is merged (`merged #<n>` from the human): its worker cuts its branch
+from the trunk, which must already hold what it builds on. Where `AGENTS.md` keeps "Shared
+mutable state" with its rule that the test suite runs one working copy at a time, start
+even independent workers one at a time, each after the previous one has reported: two
+gates running at once truncate each other's test data.
 
 Every worker is a fresh Claude Code session in its own new worktree under
 `.claude/worktrees/<name>`, with the `.worktreeinclude` files copied in. Where it runs
