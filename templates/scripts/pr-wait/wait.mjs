@@ -15,9 +15,10 @@ const FAILED = new Set(['failure', 'timed_out', 'startup_failure', 'action_requi
 const PASSED = new Set(['success', 'neutral', 'skipped']);
 
 // checkRuns: the head's check runs (REST shape). statuses: the latest status per context,
-// as the combined-status endpoint returns them. since (ms, optional): a check whose newest
-// run failed and started before it counts as still running. A PR edit re-runs `pr-gates`
-// on the same head, and until the new run appears the old failure is the newest one.
+// as the combined-status endpoint returns them. since (ms, optional): a `pr-gates` run that
+// failed and started before it counts as still running. A PR edit re-runs `pr-gates` on the
+// same head, and until the new run appears the old failure is the newest one. Only
+// `pr-gates`: the edit re-runs nothing else, so any other failure stays red.
 export function classify({ checkRuns, statuses, since }) {
   // A re-run is a new check run with the same name; only the latest one counts.
   const latest = new Map();
@@ -30,7 +31,7 @@ export function classify({ checkRuns, statuses, since }) {
   for (const run of latest.values()) {
     if (run.status !== 'completed') continue;
     if (FAILED.has(run.conclusion)) {
-      if (since !== undefined && Date.parse(run.started_at) < since) continue;
+      if (since !== undefined && run.name === 'pr-gates' && Date.parse(run.started_at) < since) continue;
       failed.push({ name: run.name, kind: 'check', description: run.conclusion, url: run.html_url ?? '' });
     } else if (PASSED.has(run.conclusion)) {
       passed.add(run.name);

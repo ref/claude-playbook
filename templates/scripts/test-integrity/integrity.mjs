@@ -3,7 +3,8 @@
 // as it was at the merge base and as it is at the head, with comments and string contents
 // blanked: a test wrapped in `/* */` loses its assertions even though no line of it shows
 // in the diff. A finding is acceptable only when the PR body's `## Tests changed` section
-// names its file (the path or the file name) with the reason.
+// names its file (the path, or its tail down to the file name, as a word of its own) with
+// the reason.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -26,12 +27,42 @@ export function isTestPath(path) {
   return /\.(?:test|spec)\./.test(name) || parts.some((part) => TEST_DIRS.has(part));
 }
 
+// Whether a `/` after the code emitted so far starts a regex literal rather than a division:
+// it does where an expression is expected (after an operator or an opening bracket, at the
+// start, or after a keyword such as `return`). Not after `<`: that is a JSX closing tag.
+const REGEX_KEYWORDS = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'instanceof', 'yield', 'await']);
+function regexAllowed(out) {
+  let j = out.length - 1;
+  while (j >= 0 && /\s/.test(out[j])) j -= 1;
+  if (j < 0) return true;
+  if ('(,=:[!&|?;{+-*%~^'.includes(out[j])) return true;
+  let k = j;
+  while (k >= 0 && /[\w$]/.test(out[k])) k -= 1;
+  return REGEX_KEYWORDS.has(out.slice(k + 1, j + 1));
+}
+
+// The index of the `/` that closes the regex literal opening at `start`, or -1 when the
+// line ends first (then it was not a regex). Escapes and `[...]` classes are skipped.
+function regexEnd(text, start) {
+  let inClass = false;
+  for (let j = start + 1; j < text.length; j += 1) {
+    const c = text[j];
+    if (c === '\n') return -1;
+    if (c === '\\') j += 1;
+    else if (c === '[') inClass = true;
+    else if (c === ']') inClass = false;
+    else if (c === '/' && !inClass) return j;
+  }
+  return -1;
+}
+
 // The source with comments blanked and string contents emptied, line breaks kept: a marker
 // or an assertion named inside a string is data (this module's own tests spell out every
 // marker as a string), and one inside a comment does not run. Single quotes delimit
 // strings only in JavaScript-like files: in Rust they also open lifetimes.
 export function codeOnly(source, path = '') {
-  const singleQuotes = !/\.rs$/.test(path);
+  const rust = /\.rs$/.test(path);
+  const singleQuotes = !rust;
   let out = '';
   let state = 'code';
   const text = String(source ?? '');
@@ -44,6 +75,14 @@ export function codeOnly(source, path = '') {
         state = 'block';
         i += 1;
         out += ' ';
+      } else if (c === '/' && !rust && regexAllowed(out)) {
+        // A regex literal: its quotes and backticks are not strings. Emptied like a string.
+        const end = regexEnd(text, i);
+        if (end !== -1) {
+          out += '//';
+          i = end;
+          continue;
+        }
       } else if (c === '"' || c === '`' || (c === "'" && singleQuotes)) {
         state = c;
         out += c + c;
@@ -73,8 +112,22 @@ function count(re, text) {
   return (text.match(re) ?? []).length;
 }
 
-function skipLines(code) {
-  return code.split('\n').filter((line) => SKIP_RE.test(line));
+// Each skip marker in the file as `{ key, line }`: the key is the marker with the test it
+// sits on (the line's first string, its title; failing that, the next line, as with Rust's
+// `#[ignore]` above a `fn`). `code` is `codeOnly(source)`, whose lines match the source's.
+const TITLE_RE = /(['"`])((?:\\.|(?!\1).)*)\1/;
+function skipMarkers(code, source) {
+  const lines = String(source ?? '').split('\n');
+  const markers = [];
+  code.split('\n').forEach((line, n) => {
+    const m = line.match(SKIP_RE);
+    if (!m) return;
+    const src = lines[n] ?? line;
+    let title = src.match(TITLE_RE)?.[2];
+    if (title === undefined) title = lines.slice(n + 1).find((l) => l.trim() && !/^\s*#\[/.test(l))?.trim() ?? '';
+    markers.push({ key: `${m[0].replace(/\s+/g, '')}\u0000${title}`, line: src.trim() });
+  });
+  return markers;
 }
 
 function parseNameStatus(text) {
@@ -118,7 +171,21 @@ function testsChangedSection(body) {
   return bare === '' || bare === 'none' || bare === 'n/a' ? '' : text;
 }
 
-const names = (section, path) => section.includes(path) || section.includes(path.split('/').pop());
+// Whether the section names `path`: the whole path, or its tail from a `/` (the file name at
+// least), standing as a word of its own. `data.test.ts` inside `src/lib/data.test.ts` names
+// no other `data.test.ts`, and `a.test.ts` inside `data.test.ts` names nothing.
+function names(section, path) {
+  const parts = path.split('/');
+  for (let k = 0; k < parts.length; k += 1) {
+    const tail = parts.slice(k).join('/');
+    for (let at = section.indexOf(tail); at !== -1; at = section.indexOf(tail, at + 1)) {
+      const before = section[at - 1] ?? '';
+      const after = section.slice(at + tail.length, at + tail.length + 2);
+      if (!/[\w./@-]/.test(before) && !/^(?:[\w/@-]|\.\w)/.test(after)) return true;
+    }
+  }
+  return false;
+}
 
 // `changes`: [{ status, paths }] as git reports them (or `nameStatus`, the same as tab-separated
 // text). `contents`: { [path]: { base, head } } for every changed test file still present at
@@ -140,13 +207,16 @@ export function findings({ nameStatus, changes = parseNameStatus(nameStatus), co
     const base = codeOnly(contents[to].base, to);
     const head = codeOnly(contents[to].head, to);
 
-    const baseSkips = skipLines(base);
-    const headSkips = skipLines(head);
-    if (headSkips.length > baseSkips.length) {
-      const old = new Set(baseSkips.map((line) => line.trim()));
-      const marker = headSkips.find((line) => !old.has(line.trim())) ?? headSkips[0];
-      items.push({ kind: 'skip-marker-added', path: to, detail: marker.trim() });
-    }
+    // Compared per test, not by count: moving `.skip` to another test, or `.skip` turned
+    // into `.only`, keeps the count and still changes what runs.
+    const left = new Map();
+    for (const { key } of skipMarkers(base, contents[to].base)) left.set(key, (left.get(key) ?? 0) + 1);
+    const added = skipMarkers(head, contents[to].head).find(({ key }) => {
+      if (!left.get(key)) return true;
+      left.set(key, left.get(key) - 1);
+      return false;
+    });
+    if (added) items.push({ kind: 'skip-marker-added', path: to, detail: added.line });
 
     const removed = count(ASSERT_RE, base) - count(ASSERT_RE, head);
     const strong = (code) => count(ASSERT_RE, code) - count(WEAK_RE, code);

@@ -43,6 +43,8 @@ export async function tickInUmbrella({ github, sleep, umbrella, n, attempts = 5,
     github.editBody(umbrella, next);
     await sleep(pauseMs);
   }
+  // The last write has had its pause too: it may have held.
+  if (isTicked(github.issue(umbrella).body ?? '', n)) return 'ticked';
   throw new Error(`the tick of #${n} in umbrella #${umbrella} did not hold after ${attempts} writes`);
 }
 

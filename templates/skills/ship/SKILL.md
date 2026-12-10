@@ -161,7 +161,8 @@ You are woken when it ends. Its last line is one JSON object; act on `outcome`:
     is fixed on the PR itself: write the corrected body to the scratch file, note the time
     (`date -u +%Y-%m-%dT%H:%M:%SZ`), then `gh pr edit <n> --title '<title>' --body-file
     <scratch file>`. The edit re-runs `pr-gates` on the same head with no push: start the
-    wait with `--since <that time>` added, which ignores the failures from before it. A
+    wait with `--since <that time>` added, which ignores the `pr-gates` failure from before it (any
+    other check's failure still counts). A
     test or gate change it flags is declared in the body when it is meant (`## Tests
     changed`, `## Gates changed`) and undone in the code when it is not. Never edit a gate
     to pass it.

@@ -124,6 +124,17 @@ test('since: an older pass under the old failure does not turn it green', () => 
   assert.equal(classify({ checkRuns, statuses: [], since: EDIT }).outcome, 'pending');
 });
 
+test('since: a failure of another check stays red, whenever it started', () => {
+  // `checks` was still running when `pr-gates` went red, and fails after the body edit.
+  const checkRuns = [
+    at('2026-12-10T09:55:00Z', run('checks', 'failure', 1)),
+    at('2026-12-10T09:58:00Z', run('pr-gates', 'failure', 2)),
+  ];
+  const r = classify({ checkRuns, statuses: [], since: EDIT });
+  assert.equal(r.outcome, 'red');
+  assert.deepEqual(r.failed.map((f) => f.name), ['checks']);
+});
+
 test('since: the re-run after the edit decides, red or green', () => {
   const base = [run('checks', 'success', 1), at('2026-12-10T09:58:00Z', run('pr-gates', 'failure', 2))];
   const failed = classify({ checkRuns: [...base, at('2026-12-10T10:00:20Z', run('pr-gates', 'failure', 3))], statuses: [], since: EDIT });

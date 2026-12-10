@@ -485,3 +485,74 @@ test('CLI handles a test file with a space in its path, renamed and edited', () 
   );
   assert.match(res.stderr, /src\/our file\.test\.ts/);
 });
+
+test('a file name inside another path declares nothing', () => {
+  // `a.test.ts` is a substring of `data.test.ts`; `data.test.ts` of another folder's path.
+  const body = declared('`src/lib/data.test.ts`: the feature is gone.');
+  for (const path of ['src/a.test.ts', 'src/other/data.test.ts']) {
+    const r = findings({ nameStatus: `D\t${path}\n`, body });
+    assert.equal(r.ok, false, path);
+  }
+  for (const text of ['`src/lib/data.test.ts` is obsolete.', 'Removed lib/data.test.ts.', 'data.test.ts: obsolete']) {
+    assert.equal(findings({ nameStatus: 'D\tsrc/lib/data.test.ts\n', body: declared(text) }).ok, true, text);
+  }
+});
+
+test('a skip marker moved to another test, or turned into only, is a finding', () => {
+  const moved = {
+    'src/a.test.ts': {
+      base: "it.skip('x', () => {});\nit('y', () => {});\n",
+      head: "it('x', () => {});\nit.skip('y', () => {});\n",
+    },
+  };
+  const swapped = { 'src/a.test.ts': { base: "it.skip('x', () => {});\n", head: "it.only('x', () => {});\n" } };
+  const ignored = {
+    'tests/d.rs': {
+      base: '#[test]\n#[ignore]\nfn x() {}\n#[test]\nfn y() {}\n',
+      head: '#[test]\nfn x() {}\n#[test]\n#[ignore]\nfn y() {}\n',
+    },
+  };
+  for (const [path, contents, detail] of [
+    ['src/a.test.ts', moved, "it.skip('y', () => {});"],
+    ['src/a.test.ts', swapped, "it.only('x', () => {});"],
+    ['tests/d.rs', ignored, '#[ignore]'],
+  ]) {
+    const r = findings({ nameStatus: `M\t${path}\n`, contents, body: NO_BODY });
+    assert.deepEqual(
+      r.items.map((i) => [i.kind, i.detail]),
+      [['skip-marker-added', detail]],
+      detail,
+    );
+  }
+});
+
+test('a skipped test edited in place keeps its marker', () => {
+  const contents = {
+    'src/a.test.ts': {
+      base: "it.skip('x', () => { expect(a).toBe(1); });\n",
+      head: "it.skip('x', () => { expect(a).toBe(2); });\n",
+    },
+  };
+  assert.deepEqual(findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents, body: NO_BODY }).items, []);
+});
+
+test('a backtick inside a regex literal does not open a template string', () => {
+  const head = [
+    "it('x', () => {",
+    '  const re = /[<>@|\\`[\\]]/;',
+    '  expect(re.test("a")).toBe(false);',
+    '  expect(f(/`/)).toBe(1);',
+    "  if (/a`b/.test('x')) return /`/g;",
+    '  expect(c).toBe(3);',
+    '});',
+  ].join('\n');
+  assert.equal((codeOnly(head).match(/expect\(/g) ?? []).length, 3);
+  // Division is not a regex: the quotes after it are still a string.
+  assert.equal(codeOnly("const r = a / b; const s = 'x / y';"), "const r = a / b; const s = '';");
+  const base = head.replace('});', '  expect(d).toBe(4);\n});');
+  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents: { 'src/a.test.ts': { base, head } }, body: NO_BODY });
+  assert.deepEqual(
+    r.items.map((i) => [i.kind, i.detail]),
+    [['assertions-removed', '1']],
+  );
+});
