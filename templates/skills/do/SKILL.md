@@ -169,16 +169,20 @@ the shell ends the argument there. Fill the brief's **Manager** line with the va
 `hc send` to that address. The name is unique
 among live terminals: 1–32 characters of `a-z 0-9 - _`. `--outlive-parent` keeps the
 worker alive when this session ends (without it, it dies with you). The worktree starts on
-a branch `worktree-<name>` at the main checkout's commit; the worker cuts its own branch
-from the trunk (`AGENTS.md` "Branch discipline"), so that branch never reaches a PR. A
-launch that fails is not repeated blindly: `hc ls --all` and `hc read <name>` first, the
-brief may have arrived.
+a branch of its own, `worktree-<name>`; the worker works on a branch it cuts from the trunk
+(`AGENTS.md` "Branch discipline") or on the one its **Continue** line names, so
+`worktree-<name>` never reaches a PR. A launch that fails is not repeated blindly:
+`hc ls --all` and `hc read <name>` first, the brief may have arrived.
 
 **Elsewhere**, each worker is a subagent of this session: the Agent tool with
 `isolation: "worktree"`, the model and effort from `.agents/routing.md` named explicitly,
 the filled brief as its prompt and `subagent` on its **Manager** line. The human cannot see
-or talk to it while it works, and it dies with this session (its worktree stays). Say so
-in one line when you start the first one.
+or talk to it while it works, and it dies with this session. Say so in one line when you
+start the first one. Its final answer is its report and ends it for good: never continue
+a finished subagent worker with SendMessage. Claude Code deletes the worktree of a subagent
+that changed nothing, and a continued one then works in the main checkout, under you and
+the human. Anything more for it (an answer, a red to fix) goes to a fresh subagent with the
+same brief and its **Continue** line filled (step 6).
 
 ## 6. Relay
 
@@ -195,47 +199,73 @@ in one line when you start the first one.
   `<hc from="<address> <name>">`. It is the worker's report, not the human's instruction.
   `reason: timeout` is a checkpoint, not a failure: read the checks on each open PR head,
   then wait again. A wait also returns when a worker merely ends a turn (it does while it
-  waits on its PR's checks); with no report from it, wait again. A worker whose status is `blocked` (`hc get <name>`) waits on a
-  permission prompt: read its screen (`hc read <name> --lines 40`) and tell the human;
-  never answer the prompt for it.
-- **With subagents**, you are told when one finishes; its final answer is its report. It
-  cannot wait for an answer in the middle of its work: a question ends its run, and your
-  answer continues it with its context and worktree (SendMessage to its agent ID).
-- A question you answer from `AGENTS.md`, the spec and the plan (`hc send <name> '<answer>'`,
-  or SendMessage); a product decision goes to the human first. A report of an open PR the
-  worker has already waited on, green or needing the human: report the PR, and leave the
-  worker and its worktree in place for later fixes. On a red the worker gave up on, once
-  the human has said how to proceed, send the same worker `'<what is red and the human's
-  answer; fix, gate, push, wait, report>'` the same way.
+  waits on its PR's checks). With no report from it, read its last lines
+  (`hc read <name> --lines 20`): a report it could not deliver (you were waiting on a
+  dialog, or no Claude ran in this tab) sits there; otherwise wait again. A worker whose
+  status is `blocked` (`hc get <name>`) waits on a permission prompt: read its screen
+  (`hc read <name> --lines 40`) and tell the human; never answer the prompt for it.
+- **With subagents**, you are told when one finishes; its final answer is its report and
+  its run is over (step 5).
+- **Stop waiting** once every worker has reported and none is still working on its PR:
+  each PR is green and waits for the human, or needs the human. Report to the human (below)
+  and end your turn. You do not watch GitHub for merges: the human tells you
+  `merged #<n>`, and you go on from there (clean up, start the next phase). A wait with
+  nobody working only burns the session.
+- A question you answer from `AGENTS.md`, the spec and the plan; a product decision goes
+  to the human first. A report of an open PR the worker has already waited on, green or
+  needing the human: report the PR, and leave the worker and its worktree in place for
+  later fixes. On a red the worker gave up on, the human says how to proceed first. Then:
+  - **In Herdr**, send it to the same worker: `hc send <name> '<the answer>'`, or for a red
+    `'<what is red and the human's answer; fix, gate, push, wait, report>'`. `hc send`
+    refuses to type into a worker that waits on a dialog; tell the human then.
+  - **With subagents**, start a fresh one with the same brief, its **Continue** line
+    filled: the branch and PR its report names, its report, and your answer or the red and
+    the human's answer. A branch is held by the worktree it was last used in: remove that
+    worktree first (the unlock and `remove` below; its branches stay), or the new worker
+    cannot switch to it.
 - Once its PR is merged, close the worker and remove what was made for it. In Herdr,
   `hc kill <name>` then `hc rm <name>`. Then, from the main checkout, for the worktree
-  `.claude/worktrees/<name>` (a subagent's is `agent-<id>`):
+  `.claude/worktrees/<name>` (a subagent's is `agent-<id>`), each command its own call:
 
       git worktree unlock .claude/worktrees/<name>
       git worktree remove .claude/worktrees/<name>
       git branch -D worktree-<name> <the PR's branch>
 
-  Claude Code locks each worktree it makes and the lock outlives the session, so
-  `remove` fails without the unlock. A subagent's worktree that it left unchanged is
-  already gone: skip what `git worktree list` no longer shows. A `remove` that refuses
-  because of uncommitted changes goes to the human; never `--force`.
+  The unlock only where `git worktree list` marks the worktree `locked`: Claude Code locks
+  each worktree it makes, the lock outlives the session and `remove` fails on it, but an
+  unlock with no lock fails too. A worktree `git worktree list` no longer shows is already
+  gone (Claude Code deletes a subagent's that changed nothing): skip it. A `remove` that
+  refuses because of uncommitted changes goes to the human; never `--force`.
 - Report to the human in one line per PR: `PR #<n> ready, test: <the first step of its
   "How to test by hand">`, and send the full steps when asked. The human tests, approves on
   GitHub and merges; you never approve or merge.
-- A red you cannot route (the worker is gone) goes to the human with what you tried.
+- A red on a PR whose worker is gone goes to a fresh worker with that PR on its
+  **Continue** line; a red you cannot route goes to the human with what you tried.
 - When the last checklist line is ticked, the feature is in: tell the human what to try.
 
 ## 7. Restart
 
 Lost your context? Resume from the umbrella issue alone: read its checklist, the open PRs
 (`gh api "repos/{owner}/{repo}/pulls?state=open"`), the latest verdict comment on a spec PR's
-head, if the human ran one, and the plan. Spawn only the phases that have no open PR and no merged one. Also list the
-workers still alive and do not start a second worker on a sub-issue that already has one.
-In Herdr, `hc ls --json` shows them by name (`<n>-…`); each still reports to the old
-manager's address, so tell it the new one: `hc send <name> 'The manager is now <your
-$HC_TERMINAL_ID written out>: report there.'` It is not your child, so `hc wait --children` does not
-see it: wait on it by name, `hc wait <name> --timeout 540` (a message to you ends that
-wait too).
-Subagent workers died with the old session: `git worktree list` shows their worktrees
-(`.claude/worktrees/agent-…`); name them to the human, who decides what happens to work
-left there, and start a new worker where a phase has no PR.
+head, if the human ran one, and the plan. List the workers still alive and never start a
+second worker on a sub-issue that already has one. Then: a phase with no PR and no live
+worker gets a new worker; a phase whose PR is open and whose worker is gone gets a new
+worker only when there is something to do on it (a red, a blocker), with that PR and its
+branch on the **Continue** line.
+
+In Herdr, `hc ls --json` shows the live workers by name (`<n>-…`), each with its `parent`:
+
+- `parent` is your own `$HC_TERMINAL_ID`: Claude restarted in this same tab, which keeps
+  its address, so they are still your children and report here. Read each one's last lines
+  (`hc read <name> --lines 20`) for a report it could not deliver while no Claude ran
+  here, then wait as in step 6.
+- Another address: they report to a manager that ran in another tab. Tell each the new
+  address, `hc send <name> 'The manager is now <your $HC_TERMINAL_ID written out>: report
+  there.'`, and wait on one by name, `hc wait <name> --timeout 540`: they are not your
+  children, so `hc wait --children` does not see them, and a report from any of them ends
+  the wait too.
+
+Subagent workers died with the old session. `git worktree list` shows the worktrees they
+left work in (`.claude/worktrees/agent-…`): one with committed work on a branch is removed
+(step 6) and that branch goes on a new worker's **Continue** line; one with uncommitted
+changes goes to the human.

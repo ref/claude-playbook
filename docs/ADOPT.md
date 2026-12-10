@@ -112,6 +112,15 @@ Also write:
 - **Protected paths**: `.agents/scripts/gates-changed/protected.json` lists what a PR may
   not change without a `## Gates changed` section. Add the project's own gate files there
   (its test runner's configuration, a lint configuration the gate reads), nothing else.
+- **Worktrees out of the gate**: workers live in `.claude/worktrees/<name>`, inside the
+  repository, with unfinished code. A gate tool that walks into it fails a run in the main
+  checkout on another session's work (ESLint's flat config and Vitest do by default; the
+  `.gitignore` line does not stop them). Put a probe there,
+  `.claude/worktrees/adopt-probe/probe.test.ts` (named the way the project names its
+  tests) with an unused variable and `expect(1).toBe(2)`, run each gate script, and add
+  `.claude/worktrees/**` to the ignores of every tool that reports the probe: ESLint's
+  `ignores`, Vitest's `exclude` (extending `configDefaults.exclude`, not replacing it), the
+  same for the others. Delete the probe after.
 - **Tests**: no test script at all → drop the test step, mark the gate line aspirational and
   say so plainly. Never write a fake passing command.
 - **Node**: `ci.yml` reads `.nvmrc`; create one from the local `node -v` major if absent.
@@ -204,6 +213,8 @@ One line per check: `PASS`, `FAIL` or `SKIP <reason>`, printed verbatim, never s
    project lacks (and minus `build` where `release.yml` runs it), naming the same scripts
    as `ci.yml`. The label `master-red` exists (`gh label list`).
 5. The script modules pass their own tests: `node --test ".agents/scripts/**/*.test.mjs"`.
+   With the probe of "Worktrees out of the gate" in place, every gate script stays green;
+   any that reports it = FAIL. Delete the probe after.
 6. Merge settings via `gh api repos/{owner}/{repo}`: squash on, merge and rebase off,
    delete-branch-on-merge on, auto-merge allowed (`allow_auto_merge`).
 7. The ruleset is active: `gh api repos/{owner}/{repo}/rulesets` lists `protect-default`

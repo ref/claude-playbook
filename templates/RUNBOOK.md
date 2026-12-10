@@ -55,6 +55,9 @@ Four touchpoints, and only four: you answer the manager's planning questions, yo
 
 - Your merge click IS the merge decision. Agents never approve and never merge: that is a
   rule in `AGENTS.md`. Merge is squash only, by your button or auto-merge.
+- After merging a PR a `/do` manager reported, tell that manager `merged #<n>`. It does not
+  watch GitHub for your merge: the message is what makes it clean up the worker and start
+  the next phase.
 - Two checks must be green: `checks`, `pr-gates`. A spec or plan PR, and a PR with a
   `## Gates changed` section, also need a reviewer's approve for the head before you merge;
   nothing checks that but you. Start it yourself: `/review <n>` in a fresh session on the

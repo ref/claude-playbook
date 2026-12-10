@@ -447,8 +447,18 @@ lighter setup. The texts now say:
   with `hc send`, and the manager waits with `hc wait --children any` and replies with
   `hc send` [verified-by-execution, `hc` 0.1.23]. Elsewhere each worker is a subagent with
   `isolation: "worktree"`: invisible while it works and gone with the manager's session, but
-  it needs nothing installed; a reply continues it with SendMessage, and its background PR
-  wait wakes it [verified-by-execution].
+  it needs nothing installed, and its background PR wait wakes it [verified-by-execution].
+  It is never continued with SendMessage: a subagent that asked before changing anything
+  had its worktree deleted by Claude Code, and the continued run worked in the main
+  checkout on the trunk [verified-by-execution, 2026-12-09]. An answer or a red goes to a
+  fresh subagent whose brief's **Continue** line names the branch the previous one
+  committed to.
+- **A restart in the same tab keeps the workers.** A child's `parent` is the tab's address
+  (`t17`), not the Claude process, so a manager restarted in the same tab still waits on
+  them with `hc wait --children any`; `hc send` refuses to type into a program waiting on
+  a dialog unless forced [read-in-source: `hc get --json`, `hc send --help`, 0.1.23]. A
+  worker sends only to an address whose `status.app` is `claude-code`; otherwise its
+  report stays on its screen for the manager to read.
 - **Claude Code owns the worktrees**, so section 3's non-goal "no scripts that create
   worktrees" holds: `.claude/worktrees/<name>`, `.worktreeinclude` files copied. Each is
   locked, and the lock outlives the session: cleanup after the merge is `git worktree
