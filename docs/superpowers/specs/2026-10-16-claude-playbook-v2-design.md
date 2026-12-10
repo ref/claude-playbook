@@ -463,5 +463,11 @@ lighter setup. The texts now say:
   worktrees" holds: `.claude/worktrees/<name>`, `.worktreeinclude` files copied. Each is
   locked, and the lock outlives the session: cleanup after the merge is `git worktree
   unlock`, then `remove`, never `--force` [verified-by-execution].
+- **The reviewer makes its own worktree.** `/review` enters one with Claude Code's
+  EnterWorktree tool (created from `origin`'s default branch, `.worktreeinclude` files
+  copied), switches it to the PR head detached, and leaves with ExitWorktree `remove`,
+  which deletes the worktree and its branch with gitignored scratch files inside
+  [verified-by-execution, 2026-12-10]. The human starts `/review` anywhere; nothing
+  switches the branch under a manager.
 - **No marker for the human.** Orca's unread dot from `ship` is gone: Herdr shows a Claude
   Code session's state (working, done, idle) by itself.

@@ -8,7 +8,7 @@ This is the one skill that uses `gh pr` and `gh issue`; the others use `gh api`.
 Read live, no page, no loop:
 
     gh issue list --state open --json number,title,body,labels
-    gh pr list --state open --json number,title,body,headRefName,headRefOid,baseRefName,statusCheckRollup,author,comments
+    gh pr list --state open --json number,title,body,headRefName,headRefOid,baseRefName,statusCheckRollup,author,comments,files
     gh pr list --state merged --limit 10 --json number,title,baseRefName,mergedAt
 
 Then:
@@ -16,12 +16,15 @@ Then:
 - **Umbrellas.** An open issue whose body carries a checklist of `- [ ] #<n>` and
   `- [x] #<n>` lines is an umbrella: count the ticked lines against the unticked.
 - **PRs by stage.** For each open PR, in this order: waiting for checks (`checks` or
-  `pr-gates` pending or red: name it); on a spec PR (every file under `docs/specs/` or
-  `docs/plans/`) or a gates PR (its body has a `## Gates changed` section), waiting for your
-  review (no comment whose first line is `Reviewed-by: …, head <its head sha>`: suggest
-  `/review <n>` in a fresh session) or blocked (that verdict is a blocker); ready for you
+  `pr-gates` pending or red: name it); on a spec PR (every path in its `files` under
+  `docs/specs/` or `docs/plans/`) or a gates PR (its body has a `## Gates changed` section),
+  waiting for your review (no verdict for its head: suggest `/review <n>` in a fresh
+  session) or blocked (that verdict is a blocker); ready for you
   (the checks green, and on a spec or gates PR the approve), with the first line of its
-  "How to test by hand".
+  "How to test by hand". A verdict for the head is a comment opening `Reviewed-by:` whose
+  first line ends `head <its head sha>`, or whose second line is `Same patch at head <its
+  head sha>.` (the reviewer carries a verdict to a head with the same patch); the newest
+  such comment counts.
 - **Since the last release.** The last release: `gh api repos/{owner}/{repo}/releases/latest
   --jq .tag_name` (none: the newest tag; none either: skip this block). The PRs merged
   after it: `git fetch origin` then `git log --first-parent --format='%h %s'

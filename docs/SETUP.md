@@ -42,9 +42,9 @@ new tab, wait for it and talk to it. What the playbook relies on (observed with 
   its phases must run one after another.
 - Model and effort are set in the session with `/model` and `/effort`. A worker gets them as
   launch flags (`.agents/routing.md`).
-- A review you start by hand runs in a fresh session on a new worktree from the PR's
-  branch, **at the PR head**, never on the trunk: the `review` skill does not switch refs,
-  and a reviewer on the wrong commit can only post a blocker.
+- A review you start by hand (`/review <n>`) runs in a fresh session started anywhere in
+  the repository: the `review` skill makes its own worktree on the PR head and removes it
+  when done, so it never switches the branch under you or a manager.
 
 ## 3. The ruleset (per repository)
 

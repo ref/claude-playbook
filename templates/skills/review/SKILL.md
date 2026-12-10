@@ -21,18 +21,31 @@ rule in the two disagrees, `AGENTS.md` wins and this file is the bug.
 
 - You must be a fresh session. If this session did any work on the PR's branch, stop and
   say so.
-- GitHub through `gh api` (REST). The calls you need:
+- GitHub reads go through `gh api` (REST); the verdict is posted with `gh pr comment`.
+  The reads you need:
   - the PR: `gh api repos/<o>/<r>/pulls/<pr>` (head sha, base ref, body, title, author)
   - the diff: `gh api -H "Accept: application/vnd.github.diff" repos/<o>/<r>/pulls/<pr>`
   - the files: `gh api repos/<o>/<r>/pulls/<pr>/files --paginate`
   - the issue: `gh api repos/<o>/<r>/issues/<n>` and its comments
   - earlier verdicts: `gh api repos/<o>/<r>/issues/<pr>/comments --paginate`
   - checks on the head: `gh api repos/<o>/<r>/commits/<sha>/check-runs`
-- Work on the PR head the session was opened on. Never check out another ref and never
-  change branch state. Confirm `git rev-parse HEAD` equals `<sha>`; if it does not, review
-  from the diff alone and say so under `## Not executed`.
-- Scratch files (probe tests, the verdict draft) live in the gitignored `tmp/` inside the
-  working copy and are deleted before you post: `rm -rf tmp`.
+- **Your own worktree.** Review in a worktree of your own, never in the checkout you were
+  opened in: a manager or the human may be working there. Make it with the EnterWorktree
+  tool, name `review-<pr>`: Claude Code creates it under `.claude/worktrees/`, copies the
+  `.worktreeinclude` files in and moves this session there. Then put it on the PR head,
+  detached, so no branch is taken from the worker that holds it:
+
+      git fetch origin pull/<pr>/head
+      git switch --detach <sha>
+
+  `git rev-parse HEAD` must equal `<sha>`. When the verdict is posted, leave with the
+  ExitWorktree tool, action `remove`, which deletes the worktree and everything in it.
+  A runtime without EnterWorktree: after the fetch, `git worktree add --detach
+  .claude/worktrees/review-<pr> <sha>`, copy in the files `.worktreeinclude` lists, work
+  there, and `git worktree remove` it at the end. If neither works, review from the diff
+  alone and say so under `## Not executed`.
+- Scratch files (probe tests, the verdict draft) live in `tmp/` inside your worktree, which
+  goes with it.
 
 ## Verify by executing
 
@@ -40,11 +53,7 @@ Reading misses call sites that look right: an argument that is `undefined` at ru
 guard whose helper returns the wrong default. Run the evidence and report what you ran.
 
 1. Install with a frozen lockfile and run the gate that `AGENTS.md` names, plus the suites
-   the diff affects. A red gate is a blocker. **PR code runs without your GitHub token**:
-   prefix every command that executes the PR's code (install scripts, the gate, probes,
-   mutations) with `env -u GH_TOKEN`, for example `env -u GH_TOKEN pnpm install
-   --frozen-lockfile`. Only your own `gh api` calls carry the token. If a suite
-   skips without its infrastructure (a database), read that check's result on the PR
+   the diff affects. A red gate is a blocker. If a suite skips without its infrastructure (a database), read that check's result on the PR
    (`check-runs`) instead of rebuilding the environment, and list it under `## Not
    executed`.
 2. Write throwaway probe tests under `tmp/` (or the repo's gitignored probe path) against
@@ -52,14 +61,16 @@ guard whose helper returns the wrong default. Run the evidence and report what y
    each precedence pairing. Delete them when done.
 3. Run at least one mutation per changed behavior: break the changed code the way a
    plausible bug would, confirm exactly the right test fails, and revert the mutation as
-   soon as its run finishes. Break it three different ways where the diff touches error
+   soon as its run finishes, by editing the code back (not `git restore` or
+   `git checkout --`, which may stop on a permission prompt). Break it three different ways where the diff touches error
    handling, ordering or concurrency. Before posting, `git status` must be as clean as
    when you started.
 4. Scale the effort to the blast radius. A docs-only or pure-deletion PR needs no probes;
    say so and move on. A spec or plan PR is the exception: re-run the probes behind each
    claim marked verified, spot-check the claims the implementation will lean on, and treat
    an unlabeled claim about platform behavior as a blocker.
-5. Long commands (a full suite): run them in the background and poll.
+5. Long commands (a full suite): run them in the background (the Bash tool's
+   `run_in_background`); you are woken when they end.
 
 ## What to check, in priority order
 
@@ -151,11 +162,11 @@ could not complete rather than reporting a partial pass as a full one.
 Write the comment body to `tmp/verdict.md` with your file-editing tool, then:
 
 ```
-gh api -X POST repos/<o>/<r>/issues/<pr>/comments -F body=@tmp/verdict.md
+gh pr comment <pr> --body-file tmp/verdict.md
 ```
 
-(`-F`, not `-f`: only `-F` reads the file.) Then `rm -rf tmp`. Your session's closing message
-opens with the same `VERDICT:` line.
+Then leave your worktree (ExitWorktree, `remove`). Your session's closing message opens
+with the same `VERDICT:` line.
 
 Re-review after the author pushes: post a new comment whose first line names the new head
 sha; never edit the old one. Verify every prior blocker against the pushed code, not the
@@ -168,10 +179,10 @@ sha>` when it is not local):
 
     git diff --full-index "$(git merge-base origin/<base> <sha>)" <sha> | git patch-id --verbatim
 
-The same id: post that verdict again as a new comment, its first line still naming the sha
-you reviewed and its last line unchanged, with one sentence between them saying which new
-head carries the same patch. A different id, or a sha you cannot
-fetch: review the new head in full.
+The same id: post that verdict again as a new comment. Line 1 unchanged, still naming the
+sha you reviewed; line 2 exactly `Same patch at head <the new head sha, full>.`, which is
+how the human and `/status` find a verdict for the new head; the rest and the last line
+unchanged. A different id, or a sha you cannot fetch: review the new head in full.
 
 ## Never
 
@@ -192,27 +203,28 @@ did not get. The human is in this session: the report goes to them, not to GitHu
 1. **The range.** The last release is `gh api repos/<o>/<r>/releases/latest --jq
    .tag_name` (no release yet: the newest tag, `git describe --tags --abbrev=0
    origin/<trunk>`; no tag either: ask the human where to start). Review
-   `<tag>..origin/<trunk>`. Work on a checkout of `origin/<trunk>` and nothing else:
+   `<tag>..origin/<trunk>`, in your own worktree ("Scope"), named `review-release`, on the
+   trunk head: `git fetch origin`, then `git switch --detach origin/<trunk>`, and
    `git rev-parse HEAD` equals `git rev-parse origin/<trunk>`.
 2. **The PRs.** `git log --first-parent --format='%h %s' <tag>..origin/<trunk>`, one squash
    commit per PR. Mark a PR risky when its files match `AGENTS.md` "Risky paths", or it adds
    a migration, deletes data, or touches auth, payments or a scheduled job.
 3. **Execute.** Install with a frozen lockfile and run the gate on the trunk head (the same
-   rules as "Verify by executing", `env -u GH_TOKEN` included). For each risky PR: read its
+   rules as "Verify by executing"). For each risky PR: read its
    diff (`git show <sha>`), run the checklist above (test integrity, two-sided tests,
    hazards, project rules), and at least one mutation per changed behavior, three where it
    touches error handling, ordering or concurrency. For the others: read the diff for the
-   hazards of item 7 only. Scratch files in `tmp/`, deleted before you report.
+   hazards of item 7 only. Scratch files in `tmp/` of your worktree.
 4. **Across PRs.** What two PRs break together: a migration and the code that reads it, a
    rename one PR made and another still uses, a destructive migration the previous release's
    code cannot run against (a rollback swaps the code, not the database).
 5. **Report** in the session: one line per PR (`#<n> <title>: ok` or what you found), then
    the blockers as a numbered list, each with the PR, `file:line` and one sentence, then
    `## Not executed`, then the last line `RELEASE: go` or `RELEASE: hold`. Offer to file
-   one issue per blocker; file them only on the human's yes. You never fix, push or run
-   the release.
+   one issue per blocker; file them only on the human's yes. Then leave your worktree
+   (ExitWorktree, `remove`). You never fix, push or run the release.
 
 ## Runtime notes
 
 Any runtime and any model the human picks (a local session, a Herdr tab, another
-agent): the same protocol and the same `gh api` calls.
+agent): the same protocol and the same calls.
