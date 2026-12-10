@@ -23,5 +23,6 @@ A subagent never inherits its parent's model: the session that starts one names 
 in the call. A worker runs on the row above unless the manager states a reason in the brief
 for raising it; the manager does not lower it.
 
-An Orca worker takes its model and effort as
-`worker-start --model <model id> --effort <level>`.
+A worker takes its model and effort at launch: in Herdr as
+`claude --model <model id> --effort <level>`, as a subagent through the Agent tool's
+`model` (`sonnet`, `haiku`) and `effort`.

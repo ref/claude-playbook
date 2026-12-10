@@ -1,8 +1,9 @@
 # Worker brief
 
-The manager fills this template and starts an Orca worker with it (`do` step 5). Model and
-effort are launch flags taken from `.agents/routing.md`: the worker row, unless the manager
-states a reason for more on the brief's first line.
+The manager fills this template and starts a worker with it (`do` step 5): a Claude Code
+session in its own Herdr tab, or a subagent outside Herdr. Model and effort are launch
+settings taken from `.agents/routing.md`: the worker row, unless the manager states a
+reason for more on the brief's first line.
 
 ```
 <only when raising the worker row: "Raised because: <reason>">
@@ -13,6 +14,7 @@ states a reason for more on the brief's first line.
 **Spec:** <path under docs/specs/, or "none">
 **Plan:** <path under docs/plans/, or "none">
 **Phase:** <the plan's phase for this issue, or "whole issue">
+**Manager:** <the manager's Herdr address, e.g. t17; or "subagent">
 **Definition of done:** the PR is open against the base branch; the full gate is green; the
 pre-review (`/code-review` on your own diff) is done and its findings fixed; the PR body
 sections are filled with real evidence; the wait after the PR (`ship` step 6) ended green
@@ -24,5 +26,8 @@ behavior you change. No tooling set up to produce evidence (no browser, no scree
 measurement pipeline). No subagents. If more seems needed, stop and report to the manager
 instead of widening.
 **Out of scope:** <the nearest thing someone might assume is included>
-**Report:** one line to the manager: PR number, state, blocking item
+**Report:** one line to the manager: PR number, state, blocking item. With an address on
+the Manager line, send it with `hc send <address> '<line>'` and end your turn: a reply
+arrives as your next message. With "subagent", the line is your final answer and a reply
+continues you. A question for the manager goes the same way.
 ```

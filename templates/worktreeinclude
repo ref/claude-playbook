@@ -1,4 +1,5 @@
-# Gitignored files Orca copies into every new worktree (.gitignore syntax, one pattern per
-# line). Only files that are already gitignored are copied.
+# Gitignored files Claude Code copies into every worktree it makes (a worker started with
+# `claude --worktree`, a worktree subagent); .gitignore syntax, one pattern per line. Only
+# files that are already gitignored are copied.
 .env
 .env.local

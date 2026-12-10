@@ -214,5 +214,5 @@ did not get. The human is in this session: the report goes to them, not to GitHu
 
 ## Runtime notes
 
-Any runtime and any model the human picks (a local session, an Orca worker, another
+Any runtime and any model the human picks (a local session, a Herdr tab, another
 agent): the same protocol and the same `gh api` calls.

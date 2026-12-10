@@ -24,15 +24,17 @@ Four touchpoints, and only four: you answer the manager's planning questions, yo
     serious-thinking row; maximum effort only for an audit.
   - Effort is how long the model thinks per step: medium is normal; high is slower and
     costs roughly 1.5–2×.
-- **Starting a task**: type `/do <n>` in a new session on the task model, in a new Orca
-  worktree of this repository. That session is the manager: it reads `AGENTS.md` and issue #n including its comments,
+- **Starting a task**: type `/do <n>` in a new session on the task model, in a Herdr tab
+  in this repository (a second task at the same time: a tab started with
+  `claude --worktree <short-name>`); in Herdr its workers appear as new tabs beside it.
+  That session is the manager: it reads `AGENTS.md` and issue #n including its comments,
   decides what the issue needs (a spec and plan first, one question first, or a worker
   right away), and reports back. For substantial work it interviews you, writes the spec and
   the plan, files the sub-issues and gives you a brief of at most 150 words; you reply "go".
   Filing a two-line issue is fine: `/do` grows it when its turn comes.
 - **Hand-testing**: the manager tells you `PR #n ready, test: …`. The PR body's
-  `## How to test by hand` has at most five steps. Pull the branch locally, or open the
-  PR's worktree in Orca.
+  `## How to test by hand` has at most five steps. Pull the branch locally, or test in the
+  worker's own folder, `.claude/worktrees/<name>` (its `.env.local` is already there).
 - **Where are we**: `/status` in any local session answers in the chat: umbrellas with
   their checklists, PRs by stage with their verdicts, open issues.
 - **Keeping the playbook current**: `/playbook-update` syncs this repository against the

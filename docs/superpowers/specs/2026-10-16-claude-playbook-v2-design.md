@@ -417,6 +417,8 @@ owner decided, and the texts now say:
 
 ### Decision 2026-10-20: Orca as a second manager app
 
+_Superseded 2026-12-09 by "Herdr replaces Orca" below._
+
 The owner moved the first adopter's daily work from the desktop app to Orca, a local app that
 runs agents in a git worktree each and exposes an orchestration CLI. The texts now say:
 
@@ -430,3 +432,26 @@ runs agents in a git worktree each and exposes an orchestration CLI. The texts n
   every push). It lives on claude.ai, so the choice of app does not touch it.
 - **`review-verdict` is pending, not failure, while no verdict exists**, so a fresh PR shows
   yellow "waiting for the reviewer" instead of an instant red; pending blocks a merge too.
+
+### Decision 2026-12-09: Herdr replaces Orca
+
+Supersedes the Orca part of the decision of 2026-10-20 (its reviewer routine was already
+replaced by the review on demand). Orca was too heavy for what it gave: its one perk, a merge
+from its own window, is covered by a Herdr palette command. Two spikes on the first adopter
+compared the alternatives; limits, speed and quality are the same with either, the gain is a
+lighter setup. The texts now say:
+
+- **Herdr first, a subagent otherwise.** `/do` checks for `hc` and `$HC_TERMINAL_ID`. In
+  Herdr each worker is a Claude Code session in a new tab of the manager's space
+  (`hc run --bg --outlive-parent … claude --worktree <name> --model … --effort …`), reports
+  with `hc send`, and the manager waits with `hc wait --children any` and replies with
+  `hc send` [verified-by-execution, `hc` 0.1.23]. Elsewhere each worker is a subagent with
+  `isolation: "worktree"`: invisible while it works and gone with the manager's session, but
+  it needs nothing installed; a reply continues it with SendMessage, and its background PR
+  wait wakes it [verified-by-execution].
+- **Claude Code owns the worktrees**, so section 3's non-goal "no scripts that create
+  worktrees" holds: `.claude/worktrees/<name>`, `.worktreeinclude` files copied. Each is
+  locked, and the lock outlives the session: cleanup after the merge is `git worktree
+  unlock`, then `remove`, never `--force` [verified-by-execution].
+- **No marker for the human.** Orca's unread dot from `ship` is gone: Herdr shows a Claude
+  Code session's state (working, done, idle) by itself.

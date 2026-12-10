@@ -159,12 +159,7 @@ You are woken when it ends. Its last line is one JSON object; act on `outcome`:
   `timeout` means nothing decided in 30 minutes; `pending` names what never came.
 
 **Calling the human**: one line in your session (the PR number, the outcome, what they
-need to do), and, when `ORCA_CLI_COMMAND` is set (an Orca worktree), the unread dot and a
-caption on the workspace card:
-
-    "$ORCA_CLI_COMMAND" worktree set --worktree active --unread --comment "PR #<n>: <ready to merge | needs you: what>" --json
-
-A failed Orca call is not an error to report: the message is the report.
+need to do). In Herdr the session's tab shows it finished by itself.
 
 When you were started by a manager (`do`), the reply to it is the same one line, sent when
-the wait ends green or needs the human.
+the wait ends green or needs the human, the way your brief's **Report** line says.

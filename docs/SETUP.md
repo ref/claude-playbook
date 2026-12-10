@@ -4,7 +4,7 @@
 machine; sections 3–4 are done once per repository. `<owner>` and `<repo>` below are your
 GitHub login and the repository name.
 
-The manager and every session run in **Orca** (section 2). Everything that must hold lives
+The manager and every session run in **Herdr** (section 2). Everything that must hold lives
 on GitHub and in the repository. Nothing reviews a PR automatically: you start `/review` by
 hand, in a fresh session on any model or runtime, on a spec, plan or gates PR and before a
 risky release.
@@ -14,27 +14,34 @@ risky release.
 Everything runs under your own GitHub account and your own `gh auth` login. There are no
 extra accounts and no tokens to create.
 
-## 2. Orca
+## 2. Herdr
 
-Sessions use your own `gh auth` login. [Orca](https://www.onorca.dev/) runs Claude Code in
-a terminal per git worktree. What the playbook relies on (observed with Orca 1.4 on the
-first adopter, 2026-10-20):
+Sessions use your own `gh auth` login. Herdr is a terminal app whose terminals outlive its
+window, and `hc` is its command line: an agent in a Herdr tab can start another agent in a
+new tab, wait for it and talk to it. What the playbook relies on (observed with `hc` 0.1.23,
+2026-12-09):
 
-- Add the repository as an Orca project. New worktrees are real `git worktree`s (Orca puts
-  them under its own workspaces folder and prefixes their branches with your git user name;
-  `/do` cuts its own `<type>/<short-name>` branch from the trunk, so that prefix never
-  reaches a PR).
-- Orca copies the gitignored files listed in `.worktreeinclude` into every new worktree.
-- **Settings → Experimental → Orchestration: on.** `/do` checks `orca status --json`; when it
-  answers, the manager starts each sub-issue's worker as an Orca orchestration worker in its
-  own new worktree (`orca orchestration worker-start --worktree new-child`), waits for their
-  reports, relays red checks to the same worker and removes the worktree after the
-  merge. Without it `/do` cannot start workers, and says so.
+- Open the repository in a Herdr space and run the manager (`/do`) in a tab there, in the
+  main checkout. One manager per checkout: a second task at the same time gets its own tab
+  started with `claude --worktree <short-name>`, so the two never switch each other's
+  branch.
+- `/do` sees Herdr by itself (`hc` on the PATH and `$HC_TERMINAL_ID` set) and starts each
+  sub-issue's worker as a Claude Code session in a new tab of the same space
+  (`hc run … claude --worktree <name>`), waits for their reports, relays red checks to the
+  same worker and removes the worktree after the merge. Workers stay alive if the
+  manager's session ends; closing the Herdr window ends nothing.
+- Each worker's worktree is `.claude/worktrees/<name>` (gitignored by the adoption), and
+  Claude Code copies the gitignored files listed in `.worktreeinclude` into it.
+- Herdr shows each tab's Claude Code state by itself: working, done, idle. A worker waiting
+  for an answer shows done.
+- **Without Herdr** (another terminal, the desktop app) `/do` still works: each worker is a
+  subagent of the manager in its own worktree. You cannot watch it or talk to it while it
+  works, and it ends when the manager's session ends.
 - Parallel workers run the gate at the same time. A project whose tests share one database
   needs a test database per worktree (derive its name from the worktree's directory), or
   its phases must run one after another.
 - Model and effort are set in the session with `/model` and `/effort`. A worker gets them as
-  `worker-start --model --effort` (`.agents/routing.md`).
+  launch flags (`.agents/routing.md`).
 - A review you start by hand runs in a fresh session on a new worktree from the PR's
   branch, **at the PR head**, never on the trunk: the `review` skill does not switch refs,
   and a reviewer on the wrong commit can only post a blocker.
@@ -114,7 +121,7 @@ ticked-but-unsaved box looks like a saved one.
 
 ## 4. The machine
 
-- [ ] Orca: the project added, Orchestration on (section 2).
+- [ ] Herdr: installed with its `hc` command, the repository open in a space (section 2).
 - [ ] `git config core.hooksPath .githooks` in every clone (the setting is per clone; the
   verification checklist in `docs/ADOPT.md` checks it).
 - [ ] Model and effort are set in the session with `/model` and `/effort`. The model names

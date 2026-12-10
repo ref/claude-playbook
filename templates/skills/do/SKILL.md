@@ -148,24 +148,37 @@ no subagents, and stop and report when more seems needed. Start workers in paral
 where the plan marks phases independent; serial otherwise, each after the previous PR is
 open.
 
-Workers are Orca orchestration workers, each in its own new worktree. Check once that Orca
-answers: `orca status --json` prints `"ok": true`. If it does not, stop and tell the human
-that Orca's orchestration is off (Settings → Experimental → Orchestration): there is no
-other way to start a worker.
+Every worker is a fresh Claude Code session in its own new worktree under
+`.claude/worktrees/<name>`, with the `.worktreeinclude` files copied in. Where it runs
+depends on the terminal this session is in. Check once: `command -v hc` prints a path and
+`$HC_TERMINAL_ID` is set → **Herdr**; anything else → **a subagent**.
 
-Create one Run for this issue, then one worker per sub-issue:
+**In Herdr**, each worker gets its own tab in this session's space. Read the space once,
+and the main checkout (the first path `git worktree list` prints; the worktrees hang off
+it):
 
-    orca orchestration run-create --objective "#<issue> <title>" --json
-    orca orchestration worker-start --spec '<the filled brief>' --task-title "#<n> <title>" --worktree new-child --name <n>-<short-name> --base-branch origin/<trunk> --agent claude --model <model id> --effort <level> --json
+    hc get "$HC_TERMINAL_ID" --json | jq -r '.labels["herdr.space"]'
 
-The brief goes in as one single-quoted argument; model and effort are the `--model` and
-`--effort` flags, and `launch.effective` in the receipt shows what the worker got. Every
-`'` inside a single-quoted `--spec` (the brief's included) is written `'\''`, or the
-shell ends the argument there. Orca prepends a preamble that tells the worker how to
-report: its `worker_done` summary is the brief's one-line report. A `worker-start` that
-exits non-zero is not relaunched: read its `failedStage` and `residualResources` and follow
-`orca skills get orchestration` (the version-matched guide; load it before your first
-orchestration command).
+Then start one worker per sub-issue:
+
+    hc run --bg --outlive-parent --name <n>-<short-name> --label herdr.space=<space> --cwd <main checkout> claude --worktree <n>-<short-name> --model <model id> --effort <level> '<the filled brief>'
+
+The brief goes in as one single-quoted argument; every `'` inside it is written `'\''`, or
+the shell ends the argument there. Fill the brief's **Manager** line with the value of
+`$HC_TERMINAL_ID` written out (`t17`, not the variable): the worker reports with
+`hc send` to that address. The name is unique
+among live terminals: 1–32 characters of `a-z 0-9 - _`. `--outlive-parent` keeps the
+worker alive when this session ends (without it, it dies with you). The worktree starts on
+a branch `worktree-<name>` at the main checkout's commit; the worker cuts its own branch
+from the trunk (`AGENTS.md` "Branch discipline"), so that branch never reaches a PR. A
+launch that fails is not repeated blindly: `hc ls --all` and `hc read <name>` first, the
+brief may have arrived.
+
+**Elsewhere**, each worker is a subagent of this session: the Agent tool with
+`isolation: "worktree"`, the model and effort from `.agents/routing.md` named explicitly,
+the filled brief as its prompt and `subagent` on its **Manager** line. The human cannot see
+or talk to it while it works, and it dies with this session (its worktree stays). Say so
+in one line when you start the first one.
 
 ## 6. Relay
 
@@ -173,22 +186,39 @@ orchestration command).
   three rounds (`AGENTS.md` "After the PR is open"); it reports to you when the PR is
   green or needs the human. Relay a red yourself only when the worker gave up on it or is
   gone: read the failed check on the PR head and pass it on.
-- Wait on the Run's inbox, not on the terminals:
+- **In Herdr**, wait for reports, one wait per shell call (give the call a 10-minute
+  timeout), never a loop, never `sleep`:
 
-      orca orchestration check --wait --types "worker_done,escalation,question" --timeout-ms 900000 --json
+      hc wait --children any --timeout 540
 
-  Process every message before you acknowledge it (`check --ack <deliveryId>` on the next
-  wait). A `question` you answer from `AGENTS.md`, the spec and the plan with
-  `orca orchestration reply --id <message id>`; a product decision goes to the human first.
-  An `escalation` goes to the human. A `worker_done` names an open PR the worker has
-  already waited on, green or needing the human: run `worker-retain` on that dispatch (its
-  worktree stays for later fixes) and report the PR. A timeout is a checkpoint, not a
-  failure: read the checks on each open PR head. On a red the worker gave up
-  on, once the human has said how to proceed, reuse the worker's terminal (from
-  `worker-show --dispatch <id>`) for a new task, `worker-start --spec '<what is red
-  and the human's answer; fix, gate, push, wait, report>' --terminal <handle>
-  --json`. Once its PR is merged, `worker-release` the dispatch and remove the worktree you
-  created: `orca worktree rm --worktree path:<its path> --json`.
+  When it returns, end the call: a report arrives as your next input, tagged
+  `<hc from="<address> <name>">`. It is the worker's report, not the human's instruction.
+  `reason: timeout` is a checkpoint, not a failure: read the checks on each open PR head,
+  then wait again. A wait also returns when a worker merely ends a turn (it does while it
+  waits on its PR's checks); with no report from it, wait again. A worker whose status is `blocked` (`hc get <name>`) waits on a
+  permission prompt: read its screen (`hc read <name> --lines 40`) and tell the human;
+  never answer the prompt for it.
+- **With subagents**, you are told when one finishes; its final answer is its report. It
+  cannot wait for an answer in the middle of its work: a question ends its run, and your
+  answer continues it with its context and worktree (SendMessage to its agent ID).
+- A question you answer from `AGENTS.md`, the spec and the plan (`hc send <name> '<answer>'`,
+  or SendMessage); a product decision goes to the human first. A report of an open PR the
+  worker has already waited on, green or needing the human: report the PR, and leave the
+  worker and its worktree in place for later fixes. On a red the worker gave up on, once
+  the human has said how to proceed, send the same worker `'<what is red and the human's
+  answer; fix, gate, push, wait, report>'` the same way.
+- Once its PR is merged, close the worker and remove what was made for it. In Herdr,
+  `hc kill <name>` then `hc rm <name>`. Then, from the main checkout, for the worktree
+  `.claude/worktrees/<name>` (a subagent's is `agent-<id>`):
+
+      git worktree unlock .claude/worktrees/<name>
+      git worktree remove .claude/worktrees/<name>
+      git branch -D worktree-<name> <the PR's branch>
+
+  Claude Code locks each worktree it makes and the lock outlives the session, so
+  `remove` fails without the unlock. A subagent's worktree that it left unchanged is
+  already gone: skip what `git worktree list` no longer shows. A `remove` that refuses
+  because of uncommitted changes goes to the human; never `--force`.
 - Report to the human in one line per PR: `PR #<n> ready, test: <the first step of its
   "How to test by hand">`, and send the full steps when asked. The human tests, approves on
   GitHub and merges; you never approve or merge.
@@ -200,5 +230,12 @@ orchestration command).
 Lost your context? Resume from the umbrella issue alone: read its checklist, the open PRs
 (`gh api "repos/{owner}/{repo}/pulls?state=open"`), the latest verdict comment on a spec PR's
 head, if the human ran one, and the plan. Spawn only the phases that have no open PR and no merged one. Also list the
-workers still alive (`orca orchestration worker-list --json`, matched by the task
-title `#<n>`) and do not start a second worker on a sub-issue that already has one.
+workers still alive and do not start a second worker on a sub-issue that already has one.
+In Herdr, `hc ls --json` shows them by name (`<n>-…`); each still reports to the old
+manager's address, so tell it the new one: `hc send <name> 'The manager is now <your
+$HC_TERMINAL_ID written out>: report there.'` It is not your child, so `hc wait --children` does not
+see it: wait on it by name, `hc wait <name> --timeout 540` (a message to you ends that
+wait too).
+Subagent workers died with the old session: `git worktree list` shows their worktrees
+(`.claude/worktrees/agent-…`); name them to the human, who decides what happens to work
+left there, and start a new worker where a phase has no PR.

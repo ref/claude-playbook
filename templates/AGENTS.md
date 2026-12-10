@@ -92,8 +92,8 @@ share ONE dev database:
   migration is committed in the same PR.
 - Tests use their OWN database, whose name contains `test`, never the dev one.
 - **Run the test suite one working copy at a time** unless the project derives a test
-  database per worktree: Orca worktrees share `.env.local`, so parallel runs truncate each
-  other's data. Before blaming a failing test, rerun it alone.
+  database per worktree: every worktree gets the same `.env.local`, so parallel runs
+  truncate each other's data. Before blaming a failing test, rerun it alone.
 
 ## Getting to the trunk
 
