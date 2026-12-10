@@ -127,8 +127,11 @@ share ONE dev database:
   `.agents/scripts/gates-changed/protected.json`: the workflows, `.githooks/`, `.agents/`,
   `.claude/`, `AGENTS.md`, `CLAUDE.md`, `docs/rules/`, the secret-scan, test and lint
   configs, and the `scripts` of `package.json`. Never touch them on a task that is not
-  about them, and never edit a gate to get a PR green. A PR that changes one needs a
-  non-empty `## Gates changed` section saying why (`pr-gates` fails it otherwise).
+  about them, and never edit a gate to get a PR green. What the task itself needs there is
+  about the task: a `knip.json` entry for a use knip can't see, an include line in
+  `vitest.config.ts` for a new test file, a `docs/rules/` line the diff makes stale. A PR
+  that changes one needs a non-empty `## Gates changed` section saying why (`pr-gates`
+  fails it otherwise).
 
 ## After the PR is open
 

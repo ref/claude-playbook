@@ -3,7 +3,7 @@ name: status
 description: Where are we: umbrella issues with their checklists, open PRs by stage with their checks, what merged since the last release with the risky PRs flagged, open issues, answered in the chat in at most twenty lines. Use when asked for status, progress or what is open.
 ---
 
-This is the one skill that uses `gh pr` and `gh issue`; the others use `gh api`.
+It reads with `gh pr list` and `gh issue list`, and writes nothing.
 
 Read live, no page, no loop:
 
