@@ -62,12 +62,12 @@ toolchain is out of scope: say so and stop.
 Not installed: the playbook's own `scripts/smoke.test.mjs` and `scripts/check-templates*`.
 
 Project-owned, installed once and never overwritten: `AGENTS.md`, `CLAUDE.md`,
-`docs/RUNBOOK.md`, `.github/workflows/ci.yml`, `.github/workflows/release.yml` (its `ADAPT`
-blocks), `.agents/scripts/gates-changed/protected.json` (the project adds its own gate
-files), `.github/dependabot.yml` and the merged `.claude/settings.json`. `playbook-update`
-never overwrites them, but on every run it diffs each against the current template (not
-only against the delta between the lock's commits), shows the diff hunk by hunk, and
-applies a hunk only on the human's yes, merging rather than replacing: for
+`docs/RUNBOOK.md`, `.worktreeinclude`, `.github/workflows/ci.yml`,
+`.github/workflows/release.yml` (its `ADAPT` blocks),
+`.agents/scripts/gates-changed/protected.json` (the project adds its own gate files),
+`.github/dependabot.yml` and the merged `.claude/settings.json`. `playbook-update` never
+overwrites them: it merges what the playbook changed in each template since the lock into
+the project's version, shows it hunk by hunk, and applies a hunk only on the human's yes: for
 `.claude/settings.json` the template owns the `attribution` keys, its own
 `permissions.allow` entries and its own hook entries, and the project's other keys, allow
 rules and hooks stay. A run that finds a difference and applies nothing still reports the
