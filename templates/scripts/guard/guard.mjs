@@ -5,9 +5,10 @@
 // Anything it cannot parse is let through: a broken hook must not wedge every session.
 //
 // The command line is split into simple commands the way a shell does it (quotes, `$(...)`,
-// heredocs), and a rule looks at a command's program and arguments only. A commit message,
-// a PR body or a `grep` that names a forbidden command is text, not the command; a
-// substitution inside quotes still runs, so it is checked as a command of its own.
+// heredocs), and a rule looks at whole words only: any word naming git, gh or a shell starts
+// a command to check. A commit message, a PR body or a `grep` that names a forbidden command
+// in quotes is one word of text, not the command; a substitution inside double quotes or an
+// unquoted heredoc still runs, so it is checked as a command of its own.
 
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -59,10 +60,19 @@ function parseInto(src, start, closer, out) {
     add(s);
     return j + 1;
   };
+  const bodySubstitutions = (body) => {
+    let j = 0;
+    while (j < body.length) {
+      if (body[j] === '\\') j += 2;
+      else if (body[j] === '$' && body[j + 1] === '(' && body[j + 2] !== '(') j = parseInto(body, j + 2, ')', out);
+      else if (body[j] === '`') j = parseInto(body, j + 1, '`', out);
+      else j += 1;
+    }
+  };
   const readHeredocs = (from) => {
     let j = from;
     while (pending.length) {
-      const { delim, strip, target } = pending.shift();
+      const { delim, strip, quoted, target } = pending.shift();
       const lines = [];
       while (j < src.length) {
         const nl = src.indexOf('\n', j);
@@ -71,7 +81,10 @@ function parseInto(src, start, closer, out) {
         if ((strip ? line.replace(/^\t+/, '') : line) === delim) break;
         lines.push(line);
       }
-      target.heredoc += `${lines.join('\n')}\n`;
+      const body = `${lines.join('\n')}\n`;
+      target.heredoc += body;
+      // An unquoted delimiter: bash runs the body's `$(...)` and backticks.
+      if (!quoted) bodySubstitutions(body);
     }
     return j;
   };
@@ -139,6 +152,11 @@ function parseInto(src, start, closer, out) {
       depth += c === '(' ? 1 : -1;
       endCmd();
       i += 1;
+    } else if (c === '|' && src[i + 1] !== '|' && src[i - 1] !== '|') {
+      // A pipe: the next command reads this one's output (`echo ... | bash`).
+      cmd.pipe = true;
+      endCmd();
+      i += 1;
     } else if (c === ';' || c === '&' || c === '|') {
       endCmd();
       i += 1;
@@ -152,13 +170,16 @@ function parseInto(src, start, closer, out) {
       if (strip) i += 1;
       while (src[i] === ' ' || src[i] === '\t') i += 1;
       let delim = '';
+      let quoted = false;
       while (i < src.length && !/[\s;&|()<>]/.test(src[i])) {
         if (src[i] === "'" || src[i] === '"') {
+          quoted = true;
           const j = src.indexOf(src[i], i + 1);
           const end = j === -1 ? src.length : j;
           delim += src.slice(i + 1, end);
           i = end + 1;
         } else if (src[i] === '\\') {
+          quoted = true;
           delim += src[i + 1] ?? '';
           i += 2;
         } else {
@@ -166,7 +187,7 @@ function parseInto(src, start, closer, out) {
           i += 1;
         }
       }
-      pending.push({ delim, strip, target: cmd });
+      pending.push({ delim, strip, quoted, target: cmd });
     } else {
       add(c);
       i += 1;
@@ -183,24 +204,34 @@ export function parse(line) {
 }
 
 const ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
-// Words that run the rest of the line as a command: `env X=1 git push`, `xargs gh pr merge`.
-const RUNNERS = new Set(['env', 'command', 'exec', 'nohup', 'time', 'xargs', 'sudo', 'nice', 'timeout']);
 const EXPORTERS = new Set(['export', 'declare', 'typeset', 'readonly', 'local']);
-const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash']);
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
 const base = (word) => word.split('/').pop();
 
-// The command's leading assignments and the argv of the program it runs.
+// The command's leading assignments and the rest of its words.
 function program(words) {
-  const assigns = [];
   let k = 0;
-  for (;;) {
-    while (k < words.length && ASSIGN.test(words[k])) assigns.push(words[k++]);
-    if (k >= words.length || !RUNNERS.has(base(words[k]))) break;
-    const runner = base(words[k]);
-    k += 1;
-    while (k < words.length && (words[k].startsWith('-') || (runner === 'timeout' && /^\d/.test(words[k])))) k += 1;
+  while (k < words.length && ASSIGN.test(words[k])) k += 1;
+  return { assigns: words.slice(0, k), argv: words.slice(k) };
+}
+
+// What a shell runs, as script text: the word after a `-c` (alone or in `-lc`, `-ec`), or,
+// with no script operand at all, what it reads on stdin (its heredoc, or the command piped
+// into it). Null when it runs a script file.
+function shellScripts(args, heredoc, piped) {
+  const scripts = [];
+  let k = 0;
+  let runsC = false;
+  while (k < args.length && /^[-+]/.test(args[k]) && args[k] !== '-' && args[k] !== '--') {
+    if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(args[k])) runsC = true;
+    k += /^[-+]o$/.test(args[k]) ? 2 : 1;
   }
-  return { assigns, argv: words.slice(k) };
+  if (args[k] === '--') k += 1;
+  if (runsC) return args.slice(k);
+  if (k < args.length && args[k] !== '-' && args[k] !== '/dev/stdin') return scripts;
+  if (heredoc) scripts.push(heredoc);
+  if (piped) scripts.push(`${piped.words.slice(1).join(' ')}\n${piped.heredoc}`);
+  return scripts;
 }
 
 const name = (assign) => assign.slice(0, assign.indexOf('='));
@@ -278,6 +309,28 @@ function checkGh(args, heredoc) {
   return null;
 }
 
+// Every word that names git, gh or a shell is checked as the start of a command, wherever it
+// stands: wrappers (`env -u X`, `nice -n 5`, `xargs -n 1`, `pnpm exec`, `caffeinate`),
+// shell keywords (`then`, `do`, `{`, `!`) and option values cannot hide the program. An
+// unquoted `echo gh pr merge 1` is caught too; quoted text is one word and stays text.
+function checkArgv(argv, assigns, heredoc, piped, outer) {
+  for (let j = 0; j < argv.length; j += 1) {
+    const prog = base(argv[j]);
+    const rest = argv.slice(j + 1);
+    const before = [...assigns, ...argv.slice(0, j).filter((w) => ASSIGN.test(w))];
+    let what = null;
+    if (prog === 'git') what = checkGit(rest, before);
+    else if (prog === 'gh') what = checkGh(rest, heredoc);
+    else if (SHELLS.has(prog)) {
+      for (const script of shellScripts(rest, heredoc, piped)) {
+        what = what ?? checkCommands(parse(script), [...outer, ...before]);
+      }
+    } else if (prog === 'eval') what = checkCommands(parse(rest.join(' ')), [...outer, ...before]);
+    if (what) return what;
+  }
+  return null;
+}
+
 function checkCommands(commands, outer = []) {
   // Assignments that outlive their command: `export X=1`, or a bare `X=1`.
   const lineAssigns = [...outer];
@@ -286,7 +339,7 @@ function checkCommands(commands, outer = []) {
     if (argv.length === 0) lineAssigns.push(...assigns);
     else if (EXPORTERS.has(argv[0])) lineAssigns.push(...argv.slice(1).filter((w) => ASSIGN.test(w)));
   }
-  for (const { words, heredoc } of commands) {
+  for (const [n, { words, heredoc }] of commands.entries()) {
     const { assigns, argv } = program(words);
     const all = [...lineAssigns, ...assigns];
     if (all.some((a) => /^(SKIP_PUSH_GATE|ALLOW_DIRECT_PUSH)$/.test(name(a)))) {
@@ -295,13 +348,8 @@ function checkCommands(commands, outer = []) {
     if (all.some((a) => /^GIT_CONFIG_(PARAMETERS|COUNT)$/.test(name(a)))) {
       return 'disarming the pre-push hook (git config from the environment)';
     }
-    if (argv.length === 0) continue;
-    const prog = base(argv[0]);
-    let what = null;
-    if (prog === 'git') what = checkGit(argv.slice(1), all);
-    else if (prog === 'gh') what = checkGh(argv.slice(1), heredoc);
-    else if (SHELLS.has(prog) && argv.includes('-c')) what = checkCommands(parse(argv[argv.indexOf('-c') + 1] ?? ''), all);
-    else if (prog === 'eval') what = checkCommands(parse(argv.slice(1).join(' ')), all);
+    const piped = commands[n - 1]?.pipe ? commands[n - 1] : null;
+    const what = checkArgv(argv, all, heredoc, piped, lineAssigns);
     if (what) return what;
   }
   return null;

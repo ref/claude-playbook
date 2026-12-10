@@ -83,6 +83,11 @@ test('a forbidden command named in text is not the command', () => {
     "echo 'git push --force'",
     'rg "core.hooksPath=/dev/null" .githooks',
     'ls # never; git push --force',
+    "cat <<'EOF'\n$(gh pr merge 12)\nEOF",
+    'cat <<\\EOF\n`git push --force`\nEOF',
+    'gh pr checks 12 || echo "not yet"',
+    'cat notes.txt | bash -n',
+    'bash scripts/build.sh "gh pr merge"',
   ]) {
     assert.equal(check(cmd), null, cmd);
   }
@@ -118,6 +123,41 @@ test('commands hidden in substitutions, shells and other spellings are still see
     'git config core.hooksPath "/tmp/none"',
     'git config unset core.hooksPath',
     '(git push --force)',
+    'cd x && gh pr merge 1',
+    'GH_TOKEN=x gh pr merge 1',
+    '(cd x && gh pr merge 1)',
+    // A wrapper option that takes a value, or a wrapper the guard does not know.
+    'env -u GH_TOKEN gh pr merge 12',
+    'nice -n 5 git push --force',
+    'xargs -n 1 gh pr merge',
+    'timeout -s KILL 60 git push -f',
+    'pnpm exec gh pr merge 1',
+    'caffeinate git push -f',
+    'env -u X SKIP_E2E=1 git push',
+    // Shell keywords and grouping.
+    'for p in 1 2; do gh pr merge $p; done',
+    'if true; then git push --force; fi',
+    'if gh pr checks 951; then gh pr merge 951 --squash; fi',
+    'if gh pr checks 951; then echo ok; else gh pr merge 951; fi',
+    'while true; do gh pr merge 951; done',
+    'until gh pr checks 951; do sleep 5; done; gh pr merge 951',
+    '{ gh pr merge 12; }',
+    '! git push --force',
+    'f() { gh pr merge 12; }; f',
+    'function f { git push --force; }',
+    // A shell running script text.
+    'bash -lc "gh pr merge 12"',
+    'zsh -lc "git push --force"',
+    'bash -e -c "gh pr merge 12"',
+    'echo "gh pr merge 12" | bash',
+    "printf 'git push -f' | sh",
+    'bash <<EOF\ngh pr merge 12\nEOF',
+    "cat <<'EOF' | bash\ngh pr merge 12\nEOF",
+    'eval "gh pr merge 12"',
+    "eval 'git push --force'",
+    // An unquoted heredoc runs its substitutions.
+    'cat <<EOF\n$(gh pr merge 12)\nEOF',
+    'cat <<EOF\nmerged: `gh pr merge 12`\nEOF',
   ]) {
     assert.ok(check(cmd), cmd);
   }
