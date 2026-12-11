@@ -67,7 +67,7 @@ function regexEnd(text, start) {
 // marker as a string), and one inside a comment does not run. Single quotes delimit
 // strings only in JavaScript-like files: in Rust they also open lifetimes.
 export function codeOnly(source, path = '') {
-  const rust = /\.rs$/.test(path);
+  const rust = path.endsWith('.rs');
   const singleQuotes = !rust;
   let out = '';
   let state = 'code';

@@ -512,10 +512,10 @@ test('a skip marker moved to another test, or turned into only, is a finding', (
       head: '#[test]\nfn x() {}\n#[test]\n#[ignore]\nfn y() {}\n',
     },
   };
-  for (const [path, contents, detail] of [
-    ['src/a.test.ts', moved, "it.skip('y', () => {});"],
-    ['src/a.test.ts', swapped, "it.only('x', () => {});"],
-    ['tests/d.rs', ignored, '#[ignore]'],
+  for (const { path, contents, detail } of [
+    { path: 'src/a.test.ts', contents: moved, detail: "it.skip('y', () => {});" },
+    { path: 'src/a.test.ts', contents: swapped, detail: "it.only('x', () => {});" },
+    { path: 'tests/d.rs', contents: ignored, detail: '#[ignore]' },
   ]) {
     const r = findings({ nameStatus: `M\t${path}\n`, contents, body: NO_BODY });
     assert.deepEqual(
