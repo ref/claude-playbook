@@ -127,15 +127,20 @@ Also write:
   bullet lines (the script reads those), and say that a project without `release.yml` has
   each such PR reviewed before its merge. Nothing found or confirmed → keep the placeholder
   and say that only a migration or a data deletion counts as risky then.
-- **Worktrees out of the gate**: workers live in `.claude/worktrees/<name>`, inside the
-  repository, with unfinished code. A gate tool that walks into it fails a run in the main
-  checkout on another session's work (ESLint's flat config and Vitest do by default; the
-  `.gitignore` line does not stop them). Put a probe there,
-  `.claude/worktrees/adopt-probe/probe.test.ts` (named the way the project names its
-  tests) with an unused variable and `expect(1).toBe(2)`, run each gate script, and add
-  `.claude/worktrees/**` to the ignores of every tool that reports the probe: ESLint's
-  `ignores`, Vitest's `exclude` (extending `configDefaults.exclude`, not replacing it), the
-  same for the others. Delete the probe after.
+- **Worktrees and scratch out of the gate**: workers live in `.claude/worktrees/<name>`,
+  inside the repository, with unfinished code, and the reviewer writes its probe tests to
+  `tmp/` inside its worktree. A gate tool that walks into either fails a run on work that
+  is not the PR's: another session's in the main checkout, the reviewer's probe in the
+  reviewer's own build (ESLint's flat config, Vitest and a `tsconfig.json` that includes
+  `**/*.ts` do by default; the `.gitignore` lines do not stop them). Put a probe in each,
+  `.claude/worktrees/adopt-probe/probe.test.ts` and `tmp/adopt-probe/probe.test.ts` (named
+  the way the project names its tests) with an unused variable, a type error
+  (`const n: number = 'x'`) and `expect(1).toBe(2)`, run each gate script (`build` too: a
+  framework build such as `next build` type-checks on its own), and add
+  `.claude/worktrees/**` and `tmp/**` to the ignores of every tool that reports a probe:
+  ESLint's `ignores`, Vitest's `exclude` (extending `configDefaults.exclude`, not replacing
+  it), `tsconfig.json`'s `exclude` (keeping `node_modules`), the same for the others. Delete
+  the probes after.
 - **Worktree setup**: `AGENTS.md` "Branch discipline" says how a fresh worktree is set up
   (workers and the reviewer follow it); the default is `pnpm install --frozen-lockfile`.
   Where the project has its own setup (a script that also writes the worktree's `.env`, say),
@@ -239,8 +244,8 @@ One line per check: `PASS`, `FAIL` or `SKIP <reason>`, printed verbatim, never s
    as `ci.yml`. Where `release.yml` is installed, its `verify` job runs the same steps minus
    Build, and it holds no `{{DEFAULT_BRANCH}}` (item 2). The label `master-red` exists (`gh label list`).
 5. The script modules pass their own tests: `node --test ".agents/scripts/**/*.test.mjs"`.
-   With the probe of "Worktrees out of the gate" in place, every gate script stays green;
-   any that reports it = FAIL. Delete the probe after.
+   With the probes of "Worktrees and scratch out of the gate" in place, every gate script
+   stays green, `build` included; any that reports one = FAIL. Delete the probes after.
 6. Merge settings via `gh api repos/{owner}/{repo}`: squash on, merge and rebase off,
    delete-branch-on-merge on, auto-merge allowed (`allow_auto_merge`).
 7. The ruleset is active: `gh api repos/{owner}/{repo}/rulesets` lists `protect-default`
