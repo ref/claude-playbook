@@ -556,3 +556,65 @@ test('a backtick inside a regex literal does not open a template string', () => 
     [['assertions-removed', '1']],
   );
 });
+
+const expects = (code) => (codeOnly(code).match(/expect\(/g) ?? []).length;
+
+test('a slash after an arrow starts a regex, after a postfix operator it divides', () => {
+  assert.equal(expects("const hits = lines.filter((l) => /`/.test(l));\nexpect(a).toBe(1);\nexpect(b).toBe(2);\n"), 2);
+  for (const op of ['total!', 'i++', 'i--', 'a[0]!', 'f()!']) {
+    assert.equal(expects(`const r = ${op} / 2; const s = \`a/b\`;\nexpect(a).toBe(1);\n`), 1, op);
+  }
+  // Prefix forms still open a regex.
+  assert.equal(expects("const ok = !/`/.test(s);\nexpect(a).toBe(1);\n"), 1);
+});
+
+test('a non-null assertion before a division hides neither a removed assertion nor a skip', () => {
+  const lead = 'const r = total! / 2; const s = `a/b`;\n';
+  const contents = {
+    'src/a.test.ts': {
+      base: `${lead}it('x', () => {\n  expect(r).toBe(1);\n  expect(s).toBe('a/b');\n});\n`,
+      head: `${lead}it.skip('x', () => {\n  expect(r).toBe(1);\n});\n`,
+    },
+  };
+  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents, body: NO_BODY });
+  assert.deepEqual(r.items.map((i) => i.kind).sort(), ['assertions-removed', 'skip-marker-added']);
+});
+
+test('a regex ends at its line, a slash in a class, and never right after <', () => {
+  assert.equal(expects("const re = /[/]`]/;\nexpect(a).toBe(1);\n"), 1);
+  assert.equal(expects("x = (/\nexpect(a); y = '/';\nexpect(b);\n"), 2);
+  assert.equal(expects('const el = <b>x</b>; expect(a).toBe("/");\n'), 1);
+});
+
+test('a skip marker keeps its test when a formatter moves the title to the next line', () => {
+  const contents = {
+    'src/a.test.ts': {
+      base: "describe('group', () => {\n  it.skip('a long title', () => {});\n});\n",
+      head: "describe('group', () => {\n  it.skip(\n    'a long title',\n    () => {},\n  );\n});\n",
+    },
+  };
+  assert.deepEqual(findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents, body: NO_BODY }).items, []);
+});
+
+test('a second skip on a test of the same title is a finding', () => {
+  const contents = {
+    'src/a.test.ts': {
+      base: "it.skip('x', () => {});\nit('x', () => {});\n",
+      head: "it.skip('x', () => {});\nit.skip('x', () => {});\n",
+    },
+  };
+  const r = findings({ nameStatus: 'M\tsrc/a.test.ts\n', contents, body: NO_BODY });
+  assert.deepEqual(r.items.map((i) => i.kind), ['skip-marker-added']);
+});
+
+test('a path written with ./ or as a GitHub link declares; a longer file name does not', () => {
+  for (const text of [
+    '`./src/lib/data.test.ts`: obsolete.',
+    './src/lib/data.test.ts is obsolete.',
+    'https://github.com/o/r/blob/abc123/src/lib/data.test.ts is obsolete.',
+  ]) {
+    assert.equal(findings({ nameStatus: 'D\tsrc/lib/data.test.ts\n', body: declared(text) }).ok, true, text);
+  }
+  assert.equal(findings({ nameStatus: 'D\tsrc/a.test.ts\n', body: declared('`src/a.test.tsx`: obsolete.') }).ok, false);
+  assert.equal(findings({ nameStatus: 'D\tsrc/a.test.ts\n', body: declared('`../src/a.test.ts.bak`: obsolete.') }).ok, false);
+});

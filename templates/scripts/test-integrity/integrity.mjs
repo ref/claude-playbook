@@ -29,12 +29,18 @@ export function isTestPath(path) {
 
 // Whether a `/` after the code emitted so far starts a regex literal rather than a division:
 // it does where an expression is expected (after an operator or an opening bracket, at the
-// start, or after a keyword such as `return`). Not after `<`: that is a JSX closing tag.
+// start, after an arrow `=>`, or after a keyword such as `return`). Not after `<`: that is
+// a JSX closing tag. Not after a postfix `!` (TypeScript's non-null `total! / 2`), `++` or
+// `--`: those end an operand, so the `/` divides.
 const REGEX_KEYWORDS = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'instanceof', 'yield', 'await']);
 function regexAllowed(out) {
   let j = out.length - 1;
   while (j >= 0 && /\s/.test(out[j])) j -= 1;
   if (j < 0) return true;
+  const operand = (k) => k >= 0 && /[\w$)\]]/.test(out[k]);
+  if (out[j] === '!' && operand(j - 1)) return false;
+  if ('+-'.includes(out[j]) && out[j - 1] === out[j] && operand(j - 2)) return false;
+  if (out[j] === '>' && out[j - 1] === '=') return true;
   if ('(,=:[!&|?;{+-*%~^'.includes(out[j])) return true;
   let k = j;
   while (k >= 0 && /[\w$]/.test(out[k])) k -= 1;
@@ -113,8 +119,9 @@ function count(re, text) {
 }
 
 // Each skip marker in the file as `{ key, line }`: the key is the marker with the test it
-// sits on (the line's first string, its title; failing that, the next line, as with Rust's
-// `#[ignore]` above a `fn`). `code` is `codeOnly(source)`, whose lines match the source's.
+// sits on, its title: the first string after the marker on its line, or on the next line
+// when a formatter moved the title there; failing both, the next line itself, as with
+// Rust's `#[ignore]` above a `fn`. `code` is `codeOnly(source)`, whose lines match the source's.
 const TITLE_RE = /(['"`])((?:\\.|(?!\1).)*)\1/;
 function skipMarkers(code, source) {
   const lines = String(source ?? '').split('\n');
@@ -123,8 +130,12 @@ function skipMarkers(code, source) {
     const m = line.match(SKIP_RE);
     if (!m) return;
     const src = lines[n] ?? line;
-    let title = src.match(TITLE_RE)?.[2];
-    if (title === undefined) title = lines.slice(n + 1).find((l) => l.trim() && !/^\s*#\[/.test(l))?.trim() ?? '';
+    const at = src.search(SKIP_RE);
+    let title = src.slice(Math.max(at, 0)).match(TITLE_RE)?.[2];
+    if (title === undefined) {
+      const next = lines.slice(n + 1).find((l) => l.trim() && !/^\s*#\[/.test(l)) ?? '';
+      title = next.match(TITLE_RE)?.[2] ?? next.trim();
+    }
     markers.push({ key: `${m[0].replace(/\s+/g, '')}\u0000${title}`, line: src.trim() });
   });
   return markers;
@@ -172,9 +183,13 @@ function testsChangedSection(body) {
 }
 
 // Whether the section names `path`: the whole path, or its tail from a `/` (the file name at
-// least), standing as a word of its own. `data.test.ts` inside `src/lib/data.test.ts` names
+// least), standing as a word of its own. A leading `./` and a GitHub link's
+// `…/blob/<ref>/` are not part of the path. `data.test.ts` inside `src/lib/data.test.ts` names
 // no other `data.test.ts`, and `a.test.ts` inside `data.test.ts` names nothing.
-function names(section, path) {
+function names(text, path) {
+  const section = text
+    .replace(/https?:\/\/\S*?\/blob\/[^/\s]+\//g, ' ')
+    .replace(/(^|[^\w./@-])\.\//g, '$1');
   const parts = path.split('/');
   for (let k = 0; k < parts.length; k += 1) {
     const tail = parts.slice(k).join('/');
