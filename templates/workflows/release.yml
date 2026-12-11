@@ -342,12 +342,17 @@ jobs:
         id: deploy
         env:
           HOOK: ${{ secrets.DEPLOY_WEBHOOK }}
+          ROLLBACK: ${{ inputs.version }}
         run: |
           # From the first call on, the host may pull: `Put the release tag back` must not
           # undo a tag the host was already told to run.
           echo "fired=false" >> "$GITHUB_OUTPUT"
           if [ -z "$HOOK" ]; then
-            echo "::error::DEPLOY_WEBHOOK is not set (docs/RUNBOOK.md, Releasing). Production is untouched; the image is pushed and the release tag goes back where it was."
+            if [ -n "$ROLLBACK" ]; then
+              echo "::error::DEPLOY_WEBHOOK is not set (docs/RUNBOOK.md, Releasing). Production is untouched. The release tag stays on build $VERSION, the build you are rolling back to: set the secret and press Run workflow with the same version again."
+            else
+              echo "::error::DEPLOY_WEBHOOK is not set (docs/RUNBOOK.md, Releasing). Production is untouched; the image is pushed and the release tag goes back where it was."
+            fi
             exit 1
           fi
           echo "fired=true" >> "$GITHUB_OUTPUT"
@@ -380,9 +385,11 @@ jobs:
       # starts what it ran before. Once a call went out, the tag stays: the host may already
       # run the new image (a wait that failed on a stale probe), and a tag put back would
       # quietly downgrade it on the next restart. A broken site is then the human's
-      # rollback, which the error above asks for.
+      # rollback, which the error above asks for. A rollback keeps the tag either way: it
+      # points at the build the human is rolling back to, and putting it back would restore
+      # the broken one they are leaving.
       - name: Put the release tag back
-        if: ${{ failure() && steps.previous.outputs.digest != '' && steps.deploy.outcome == 'failure' && steps.deploy.outputs.fired != 'true' }}
+        if: ${{ failure() && inputs.version == '' && steps.previous.outputs.digest != '' && steps.deploy.outcome == 'failure' && steps.deploy.outputs.fired != 'true' }}
         env:
           PREVIOUS: ${{ steps.previous.outputs.digest }}
         run: |
