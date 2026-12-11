@@ -457,8 +457,8 @@ test('pr --print flags a gates change and a spec from the trunk\'s protected.jso
   write('body.md', '## What changed\n\nx\n');
   git('add', '.');
   git('commit', '-q', '-m', 'init');
-  const print = () => {
-    const res = spawnSync(process.execPath, [script, 'pr', '--base', 'main', '--head', 'HEAD', '--body-file', 'body.md', '--pr', '3', '--print'], { cwd: dir, encoding: 'utf8' });
+  const print = (...extra) => {
+    const res = spawnSync(process.execPath, [script, 'pr', '--base', 'main', '--head', 'HEAD', '--body-file', 'body.md', '--pr', '3', '--print', ...extra], { cwd: dir, encoding: 'utf8' });
     assert.equal(res.status, 0, res.stderr);
     return res.stdout;
   };
@@ -467,6 +467,14 @@ test('pr --print flags a gates change and a spec from the trunk\'s protected.jso
   write('package.json', pkg({ test: 'vitest' }, { a: '2' }));
   git('commit', '-q', '-am', 'deps');
   assert.match(print(), /\*\*Risk: normal\.\*\*/, 'a dependency bump is not a gate');
+
+  // gates-changed exempts Dependabot's action bumps, and the summary reads the same rule.
+  git('switch', '-q', '-c', 'bump', 'main');
+  write('.github/workflows/ci.yml', 'uses: x@v2\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'bump');
+  assert.match(print('--author', 'dependabot[bot]'), /\*\*Risk: normal\.\*\*/, 'a Dependabot action bump');
+  assert.match(print('--author', 'someone'), /Changes the gates:\*\* `\.github\/workflows\/ci\.yml`/, 'anyone else');
 
   git('switch', '-q', '-c', 'gates', 'main');
   write('.githooks/pre-push', '#!/bin/sh\n');

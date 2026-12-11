@@ -16,9 +16,10 @@ name: pr-gates
 #      only.
 #
 # Then it writes the summary for the human: one comment on the PR, rewritten on every run,
-# saying in plain words whether the PR changes the database, deletes data, weakens a test or
-# touches a risky path, and what the human does about it (.agents/scripts/pr-summary/). The
-# comment is the only write, and it never fails the check.
+# saying in plain words whether the PR changes the database, deletes data, weakens a test,
+# touches a risky path, changes a gate or adds a spec or plan, and what the human does about
+# it (.agents/scripts/pr-summary/). The comment is the only write, and it never fails the
+# check.
 #
 # A separate workflow from ci.yml on purpose: it re-runs on `edited` (the body gets fixed
 # without a new commit), and that must not re-run the test suite. The ruleset requires this
