@@ -199,8 +199,8 @@ unchanged. A different id, or a sha you cannot fetch: review the new head in ful
 
 ## Release review
 
-Run by the human, by hand, before a release they judge risky (`/status` flags the risky
-PRs since the last release), in a fresh session on the reviewer's release row of
+Run by the human, by hand, before a release they judge risky (the pinned `Next release`
+issue flags the risky PRs since the last release), in a fresh session on the reviewer's release row of
 `.agents/routing.md`. Code PRs reach the trunk without a reviewer; this is the read they
 did not get. The human is in this session: the report goes to them, not to GitHub.
 
@@ -212,7 +212,8 @@ did not get. The human is in this session: the report goes to them, not to GitHu
    `git rev-parse HEAD` equals `git rev-parse origin/<trunk>`.
 2. **The PRs.** `git log --first-parent --format='%h %s' <tag>..origin/<trunk>`, one squash
    commit per PR. Mark a PR risky as `AGENTS.md` "Risky paths" defines it: its files match a
-   path there, or it adds a migration or deletes data.
+   path there, or it changes a migration or deletes data (the `Next release` issue, where
+   it exists, lists what the script flagged; it is a floor, not the whole list).
 3. **Execute.** Install with a frozen lockfile and run the gate on the trunk head (the same
    rules as "Verify by executing"). For each risky PR: read its
    diff (`git show <sha>`), run the checklist above (test integrity, two-sided tests,

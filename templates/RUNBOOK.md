@@ -33,8 +33,11 @@ spec reviewed and merge it, you hand-test, you approve and merge.
   `.claude/worktrees/<name>`: it is on the PR's branch and its `.env.local` is already
   there. Do not switch branches in the main checkout while a manager runs there: the
   branch changes under it.
-- **Where are we**: `/status` in any local session answers in the chat: umbrellas with
-  their checklists, PRs by stage with their verdicts, open issues.
+- **Where are we**: each PR carries a summary comment from `pr-gates`: whether it changes
+  the database, deletes data, weakens a test or touches a risky path, and what you do about
+  it. With a release workflow, the pinned `Next release` issue lists what merged since the
+  last release. `/status` in any local session answers the rest in the chat: umbrellas
+  with their checklists, PRs by stage with their verdicts, open issues.
 - **Keeping the playbook current**: `/playbook-update` syncs this repository against the
   playbook (it says "up to date" in seconds when nothing moved); `/playbook-compact`, run
   occasionally, shrinks the accumulated memory files without losing rules. Both show their
@@ -190,12 +193,15 @@ A merge to the trunk deploys nothing. You decide when the trunk goes to producti
 Actions → **Release** → Run workflow on the trunk (leave `version` empty), or
 `gh workflow run release.yml --ref <trunk>`. Agents never press it.
 
-**Before you press it**: run `/status`. It lists the PRs merged since the last release and
-flags the risky ones (`AGENTS.md` "Risky paths", a migration, deleted data). With one
-flagged, run `/review release` in a fresh session on the release-review row of
+**Before you press it**: open the pinned `Next release` issue. A script rewrites it after
+every merge and every release: the PRs merged since the last release, the risky ones
+flagged (`AGENTS.md` "Risky paths", a migration, deleted data), and what to do first. When
+it asks for a backup, take one of the production database by hand. When it asks for a
+review, run `/review release` in a fresh session on the release-review row of
 `.agents/routing.md` and release only on `RELEASE: go`; a `hold` lists what to fix first.
-Nothing flagged: release without it. Code PRs reached the trunk without a reviewer, so this
-is the one read they get.
+Nothing flagged: release without either. Code PRs reached the trunk without a reviewer, so
+this is the one read they get. The issue appears with the first merge after the adoption;
+if GitHub did not let the script pin it, pin it once yourself (the issue page → Pin issue).
 
 - **What it does**: verifies exactly that commit (the whole gate, plus what only a release
   needs), builds the image once, starts it and runs the smoke against it, pushes the image

@@ -51,7 +51,7 @@ toolchain is out of scope: say so and stop.
 | `RUNBOOK.md` | `docs/RUNBOOK.md` |
 | `agents/routing.md`, `agents/worker-brief.md` | `.agents/routing.md`, `.agents/worker-brief.md` |
 | `skills/<name>/SKILL.md` for `do`, `ship`, `review`, `status`, `playbook-update`, `playbook-compact` | `.agents/skills/<name>/SKILL.md` |
-| `scripts/test-integrity/`, `scripts/pr-hygiene/`, `scripts/gates-changed/`, `scripts/ci-scope/`, `scripts/pr-wait/`, `scripts/guard/`, `scripts/feature-merge/` (every file, tests included) | `.agents/scripts/<module>/` |
+| `scripts/test-integrity/`, `scripts/pr-hygiene/`, `scripts/gates-changed/`, `scripts/ci-scope/`, `scripts/pr-wait/`, `scripts/guard/`, `scripts/feature-merge/`, `scripts/pr-summary/` (every file, tests included) | `.agents/scripts/<module>/` |
 | `workflows/ci.yml`, `pr-gates.yml`, `feature-merge.yml` | `.github/workflows/` |
 | `workflows/release.yml` (optional: only where a `Dockerfile` exists, "Arm the hook, offer the settings") | `.github/workflows/release.yml` |
 | `pull_request_template.md`, `dependabot.yml` | `.github/` |
@@ -118,12 +118,14 @@ Also write:
   gate reads (a `vite.config` holding the Vitest settings, a workspace package's
   `package.json` scripts, a test-database setup file), nothing else.
 - **Risky paths**: `AGENTS.md` "Risky paths" decides which code PRs a reviewer reads before
-  users get them. Look for the project's own: the migrations directory, auth, payments or
-  billing, scheduled jobs, scripts that delete data. Propose the globs you found, write the
-  ones the human confirms in place of the section's placeholder line, and say that a
-  project without `release.yml` has each such PR reviewed before its merge. Nothing found
-  or confirmed → keep the placeholder and say that only a migration or a data deletion
-  counts as risky then.
+  users get them. The summary script already finds a migration and code that deletes data
+  in the diff; the list adds the areas a diff cannot reveal. Look for the project's own:
+  auth, payments or billing, scheduled jobs and the code they call (where the logic lives,
+  not only the entry point), mail to real users. Propose the globs you found, write the
+  ones the human confirms in place of the section's placeholder line as code spans on
+  bullet lines (the script reads those), and say that a project without `release.yml` has
+  each such PR reviewed before its merge. Nothing found or confirmed → keep the placeholder
+  and say that only a migration or a data deletion counts as risky then.
 - **Worktrees out of the gate**: workers live in `.claude/worktrees/<name>`, inside the
   repository, with unfinished code. A gate tool that walks into it fails a run in the main
   checkout on another session's work (ESLint's flat config and Vitest do by default; the

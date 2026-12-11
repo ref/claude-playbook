@@ -167,7 +167,7 @@ export function parseNameStatusZ(text) {
 
 // The `## Tests changed` section's text, without HTML comments ('' when it is missing or
 // says only "none").
-function testsChangedSection(body) {
+export function testsChangedSection(body) {
   // Comments go first: a heading inside one is not a section.
   const lines = String(body ?? '')
     .replace(/<!--[\s\S]*?-->/g, '')
@@ -264,6 +264,27 @@ function blob(rev, path) {
   return res.status === 0 ? res.stdout : '';
 }
 
+// The findings for the repository in the working directory, from the merge base of `base`
+// and `head` to `head`. pr-summary reads them too.
+export function analyze({ base, head, body }) {
+  const mergeBase = git(['merge-base', base, head]).trim();
+  // The repository under analysis is data: no external diff drivers or textconv filters.
+  const changes = parseNameStatusZ(
+    git(['diff', '--no-ext-diff', '--no-textconv', '--name-status', '-z', '-M', mergeBase, head]),
+  );
+  const contents = {};
+  for (const { status, paths } of changes) {
+    if (status.startsWith('D')) continue;
+    const [from, to = from] = paths;
+    if (!isTestPath(to)) continue;
+    contents[to] = {
+      base: status.startsWith('A') || status.startsWith('C') ? '' : blob(mergeBase, from),
+      head: blob(head, to),
+    };
+  }
+  return findings({ changes, contents, body });
+}
+
 function main(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i += 2) {
@@ -274,22 +295,7 @@ function main(argv) {
     console.error('usage: integrity.mjs --base <ref> --head <ref> --body-file <file>');
     return 1;
   }
-  const mergeBase = git(['merge-base', args.base, args.head]).trim();
-  // The repository under analysis is data: no external diff drivers or textconv filters.
-  const changes = parseNameStatusZ(
-    git(['diff', '--no-ext-diff', '--no-textconv', '--name-status', '-z', '-M', mergeBase, args.head]),
-  );
-  const contents = {};
-  for (const { status, paths } of changes) {
-    if (status.startsWith('D')) continue;
-    const [from, to = from] = paths;
-    if (!isTestPath(to)) continue;
-    contents[to] = {
-      base: status.startsWith('A') || status.startsWith('C') ? '' : blob(mergeBase, from),
-      head: blob(args.head, to),
-    };
-  }
-  const result = findings({ changes, contents, body: readFileSync(args['body-file'], 'utf8') });
+  const result = analyze({ base: args.base, head: args.head, body: readFileSync(args['body-file'], 'utf8') });
   console.log(JSON.stringify(result, null, 2));
   if (!result.ok) {
     for (const item of result.items.filter((i) => !i.declared)) {

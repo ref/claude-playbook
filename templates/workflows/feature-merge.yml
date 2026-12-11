@@ -8,6 +8,10 @@ name: Feature merge
 # GitHub honors `Closes #N` only on a default-branch merge.
 # The logic, and why each write is read back, is .agents/scripts/feature-merge/tick.mjs.
 #
+# Where the project has a release workflow, it then rewrites the pinned `Next release` issue:
+# the PRs merged since the last release, each with the flags of its summary comment, and
+# what to do before pressing Release (.agents/scripts/pr-summary/).
+#
 # Not a status check and never a required one: it fires after the merge, when there is
 # nothing left to block. The default token is enough, and its writes do not trigger other
 # workflows. Every field read from the event is untrusted and goes through the
@@ -34,7 +38,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
-          sparse-checkout: .agents/scripts
+          sparse-checkout: |
+            .agents/scripts
+            .github/workflows
           persist-credentials: false
 
       - name: Close the issues this PR names, tick their umbrella lines
@@ -46,3 +52,15 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: node .agents/scripts/feature-merge/tick.mjs
+
+      # A list that could not be rewritten is stale until the next merge, not a red run.
+      - name: Rewrite the next-release issue
+        if: ${{ !cancelled() && github.event.pull_request.base.ref == github.event.repository.default_branch }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          node .agents/scripts/pr-summary/summary.mjs release --branch "$DEFAULT_BRANCH" \
+            --release-workflow .github/workflows/release.yml --agents AGENTS.md

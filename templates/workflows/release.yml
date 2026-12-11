@@ -279,6 +279,7 @@ jobs:
     permissions:
       contents: write # the tag and the Release
       packages: write # moving `:release`
+      issues: write # the `Next release` issue starts over
     env:
       VERSION: ${{ needs.verify.outputs.version || inputs.version }}
     steps:
@@ -411,3 +412,25 @@ jobs:
             -f name="$VERSION" \
             -F generate_release_notes=true \
             --jq '"Release: " + .html_url' | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The pinned `Next release` issue starts over from this release. Neither step can turn
+      # a finished release red: a stale list is fixed by the next merge.
+      - name: Check out the summary script
+        if: inputs.version == ''
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .agents/scripts
+            .github/workflows
+          persist-credentials: false
+
+      - name: Rewrite the next-release issue
+        if: inputs.version == ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          node .agents/scripts/pr-summary/summary.mjs release --branch "{{DEFAULT_BRANCH}}" \
+            --release-workflow .github/workflows/release.yml --agents AGENTS.md

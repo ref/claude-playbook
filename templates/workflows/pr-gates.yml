@@ -15,6 +15,11 @@ name: pr-gates
 #      body has a non-empty `## Gates changed`. Dependabot is exempt for .github/workflows/**
 #      only.
 #
+# Then it writes the summary for the human: one comment on the PR, rewritten on every run,
+# saying in plain words whether the PR changes the database, deletes data, weakens a test or
+# touches a risky path, and what the human does about it (.agents/scripts/pr-summary/). The
+# comment is the only write, and it never fails the check.
+#
 # A separate workflow from ci.yml on purpose: it re-runs on `edited` (the body gets fixed
 # without a new commit), and that must not re-run the test suite. The ruleset requires this
 # job by its name, `pr-gates`.
@@ -30,7 +35,13 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
+  # The summary comment. Nothing here runs the PR's code, so the write is safe.
+  pull-requests: write
+
+# One run per PR at a time: two runs at once would each post a summary comment.
+concurrency:
+  group: pr-gates-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
 
 jobs:
   pr-gates:
@@ -95,3 +106,19 @@ jobs:
           node ../gate/.agents/scripts/gates-changed/gates.mjs \
             --base "origin/$BASE_REF" --head HEAD --body-file "$RUNNER_TEMP/pr-body.md" \
             --author "$PR_AUTHOR"
+
+      # A summary that could not be written is a missing comment, not a red PR.
+      - name: Write the summary comment
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          cd pr
+          node ../gate/.agents/scripts/pr-summary/summary.mjs pr \
+            --base "origin/$BASE_REF" --head HEAD --body-file "$RUNNER_TEMP/pr-body.md" \
+            --pr "$PR_NUMBER" --agents ../gate/AGENTS.md \
+            --release-workflow ../gate/.github/workflows/release.yml

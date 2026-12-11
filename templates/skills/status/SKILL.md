@@ -26,7 +26,9 @@ Then:
   first line ends `head <its head sha>`, or whose second line is `Same patch at head <its
   head sha>.` (the reviewer carries a verdict to a head with the same patch); the newest
   such comment counts.
-- **Since the last release.** The last release: `gh api repos/{owner}/{repo}/releases/latest
+- **Since the last release.** Where the open issue labelled `next-release` exists (`gh issue
+  list --label next-release --json number,body`), it is this block: report its count and
+  its "Before you press Release" lines, and skip the rest of this block. Otherwise: the last release: `gh api repos/{owner}/{repo}/releases/latest
   --jq .tag_name` (none: the newest tag; none either: skip this block). The PRs merged
   after it: `git fetch origin` then `git log --first-parent --format='%h %s'
   <tag>..origin/<trunk>`. A PR is risky as `AGENTS.md` "Risky paths" defines it (its files:

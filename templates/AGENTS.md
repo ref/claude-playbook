@@ -78,12 +78,16 @@ Lockfile conflicts are never resolved by hand: resolve the manifest, reinstall.
 
 ## Risky paths (reviewed before users get them)
 
-A PR is risky when its files match a path below, or it adds a migration or deletes data.
-Code PRs reach the trunk without a reviewer, so a risky one is read by a fresh session
-before users get it. With a release workflow (`.github/workflows/release.yml`) that is
-before the release: `/status` flags the risky PRs merged since the last one, and the human
-runs `/review release` first. Without one, a merge may reach users at once: a risky PR
-needs a reviewer's approve before its merge, like a spec PR.
+A PR is risky when it changes a migration, adds code that deletes data, or touches a path
+below. `pr-gates` finds them in the diff and says so in a summary comment on the PR, with
+what the human does (`.agents/scripts/pr-summary/`); the paths below are the areas a diff
+cannot reveal, as globs in code spans. Code PRs reach the trunk without a reviewer, so a
+risky one is read by a fresh session before users get it. With a release workflow
+(`.github/workflows/release.yml`) that is before the release: the pinned `Next release`
+issue flags the risky PRs merged since the last one, and the human runs `/review release`
+first. Without one, a merge may reach users at once: a risky PR needs a reviewer's approve
+before its merge, like a spec PR. A PR that changes the database or deletes data also asks
+the human for a backup of the database by hand before it reaches users.
 
 - _(add the project's own: the migrations directory, auth, payments, scheduled jobs, data
   deletion scripts)_
