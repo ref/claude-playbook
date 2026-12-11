@@ -34,8 +34,10 @@ spec reviewed and merge it, you hand-test, you approve and merge.
   there. Do not switch branches in the main checkout while a manager runs there: the
   branch changes under it.
 - **Where are we**: each PR carries a summary comment from `pr-gates`: whether it changes
-  the database, deletes data, weakens a test or touches a risky path, and what you do about
-  it. With a release workflow, the pinned `Next release` issue lists what merged since the
+  the database, deletes data, weakens a test, touches a risky path, changes a gate or adds
+  a spec or plan, and what you do about it. No comment on a PR means it could not be
+  written ("When something looks broken"); it never means "nothing to do". With a release
+  workflow, the pinned `Next release` issue lists what merged since the
   last release. `/status` in any local session answers the rest in the chat: umbrellas
   with their checklists, PRs by stage with their verdicts, open issues.
 - **Keeping the playbook current**: `/playbook-update` syncs this repository against the
@@ -279,6 +281,7 @@ if GitHub did not let the script pin it, pin it once yourself (the issue page â†
 | A `master-red` issue is open | The push run of `checks` failed on the trunk; every new code PR is red on the same break. Fix forward in a PR that closes the issue; close it yourself if the trunk turned green another way |
 | `pr-gates` red on the hygiene step | The title, the issue link or a template section is missing or empty; the author edits the body and it re-runs |
 | `pr-gates` red on the integrity step | The diff deletes or skips a test, removes assertions or weakens one, and `## Tests changed` does not name that file with a reason. The author declares it (or restores the test); you decide whether the reason is good |
+| A PR has no summary comment from `pr-gates` | The "Write the summary comment" step failed; it never turns `pr-gates` red, so the check can be green without it. Open the `pr-gates` run and read that step's log. Until a comment is there, judge the PR yourself as "Approving and merging" says: a spec or plan PR, or one with `## Gates changed`, waits for a reviewer's approve; a PR you cannot place gets `/review <n>`. Re-run `pr-gates` (or edit the PR body) to write it again |
 | `pr-gates` red on the gates-changed step | The PR changes a protected path (the step's log names it; the list is `.agents/scripts/gates-changed/protected.json`) and has no non-empty `## Gates changed` section. The author explains the change there; you review it with particular care |
 | A merged sub-PR left its issue open or its umbrella line unticked | Open the Feature merge run on that PR: the body had no `Closes #N`, or the umbrella line is not in the `- [ ] #N` form. Fix the line by hand this once |
 | The approve you see was for another sha | A second line `Same patch at head <sha>` naming the current head means the content is identical and the verdict holds; anything else needs a fresh verdict: run `/review <n>` |

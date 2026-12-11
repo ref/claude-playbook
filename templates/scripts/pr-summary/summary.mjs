@@ -1,8 +1,10 @@
 // A plain-words summary for the human, written by a script from the diff, without a model.
 //
 //   pr       In pr-gates: one comment on the PR, rewritten on every run. It says whether the
-//            PR changes the database, deletes data, weakens an existing test or touches a
-//            path `AGENTS.md` "Risky paths" lists, and what the human does about it.
+//            PR changes the database, deletes data, weakens an existing test, touches a
+//            path `AGENTS.md` "Risky paths" lists, changes a gate (a protected path) or adds
+//            a spec or plan, and what the human does about it. The last two need a
+//            reviewer's approve before the merge, whatever else the PR is.
 //   release  In feature-merge after a merge, and in release.yml after a release, where the
 //            project has a release workflow: the open issue labelled `next-release` lists
 //            the PRs merged since the last release with those flags (read back from each
@@ -18,6 +20,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { check as checkGates, diffInput } from '../gates-changed/gates.mjs';
 import { analyze, isTestPath, testsChangedSection } from '../test-integrity/integrity.mjs';
 
 export const PR_MARKER = '<!-- pr-summary ';
@@ -141,9 +144,13 @@ const ASSERT_WORDS = {
   'assertions-weakened': (d) => `${d} check${d === '1' ? '' : 's'} made weaker`,
 };
 
+// A spec or a plan: its PR is reviewed before the merge (`AGENTS.md` "Specs and plans").
+const SPEC_RE = /^docs\/(specs|plans)\//;
+
 // The flags: [{ kind, files: [{ path, example? }] }], in the order the summary shows them.
-// `integrity` is test-integrity's result for the same diff, `globs` from riskyPaths().
-export function risks({ files, integrity, globs = [] }) {
+// `integrity` is test-integrity's result for the same diff, `globs` from riskyPaths(),
+// `gates` the protected paths the diff touches (gates-changed's `touched`).
+export function risks({ files, integrity, globs = [], gates = [] }) {
   const flags = [];
   const path = (f) => f.path ?? f.oldPath;
   const database = files.filter((f) => isMigration(path(f))).map((f) => ({ path: path(f) }));
@@ -169,6 +176,10 @@ export function risks({ files, integrity, globs = [] }) {
     example: (ASSERT_WORDS[item.kind] ?? (() => item.kind))(item.detail),
   }));
   if (tests.length) flags.push({ kind: 'tests', files: tests });
+
+  if (gates.length) flags.push({ kind: 'gates', files: gates.map((p) => ({ path: p })) });
+  const specs = files.filter((f) => SPEC_RE.test(path(f)) || (f.oldPath && SPEC_RE.test(f.oldPath))).map((f) => ({ path: path(f) }));
+  if (specs.length) flags.push({ kind: 'spec', files: specs });
   return flags;
 }
 
@@ -220,17 +231,20 @@ export function prComment({ flags, release, number, testsReason = '' }) {
 
   if (flags.length === 0) {
     lines.push(
-      '**Risk: normal.** Nothing here changes the database, deletes data, weakens a test or touches a risky area.',
+      '**Risk: normal.** Nothing here changes the database, deletes data, weakens a test, touches a risky area or a gate, or adds a spec or plan.',
       '',
       '**What you do:** test by hand (the PR\'s "How to test by hand"), then merge.',
     );
   } else {
-    const headline = data ? 'user data' : has('risky') ? 'needs a review' : 'weakened tests';
+    const approve = has('gates') || has('spec');
+    const headline = data ? 'user data' : has('risky') || approve ? 'needs a review' : 'weakened tests';
     lines.push(`**Risk: ${headline}.**`, '');
     for (const flag of flags) {
       if (flag.kind === 'database') lines.push(`- **Changes the database:** ${fileList(flag.files)}.`);
       if (flag.kind === 'deletes') lines.push(`- **Deletes data:** ${fileList(flag.files, 'code')}.`);
       if (flag.kind === 'risky') lines.push(`- **Touches a risky area** (\`AGENTS.md\` "Risky paths"): ${fileList(flag.files)}.`);
+      if (flag.kind === 'gates') lines.push(`- **Changes the gates:** ${fileList(flag.files)}.`);
+      if (flag.kind === 'spec') lines.push(`- **A spec or plan:** ${fileList(flag.files)}.`);
       if (flag.kind === 'tests') {
         lines.push(`- **Weakens existing tests:** ${fileList(flag.files, 'text')}.`);
         lines.push(
@@ -240,18 +254,24 @@ export function prComment({ flags, release, number, testsReason = '' }) {
         );
       }
     }
+    // With a release workflow, the data steps wait for the release; without one, a merge
+    // reaches users at once, so they come before it. A gate or a spec waits for an approve
+    // before the merge either way.
     const review = has('deletes') || has('risky');
-    const before = [];
-    if (data) before.push('take a backup of the database by hand');
-    if (review) before.push(release ? 'run `/review release` in a fresh session' : `run \`/review ${number}\` in a fresh session and wait for its approve`);
+    const reviewPr = `run \`/review ${number}\` in a fresh session and wait for its approve`;
+    const beforeMerge = [];
+    const beforeRelease = [];
+    if (data) (release ? beforeRelease : beforeMerge).push('take a backup of the database by hand');
+    if (review) (release ? beforeRelease : beforeMerge).push(release ? 'run `/review release` in a fresh session' : reviewPr);
+    if (approve && !beforeMerge.includes(reviewPr)) beforeMerge.push(reviewPr);
     lines.push('');
     if (has('tests')) lines.push('**Read the reason above.** If it does not make sense to you, ask the agent before merging.', '');
-    if (before.length) {
-      lines.push(
-        release
-          ? `**What you do:** test by hand and merge as usual. Before the release that ships it: ${before.join(', and ')}.`
-          : `**What you do:** before you merge (a merge reaches users at once): ${before.join(', and ')}. Then test by hand and merge.`,
-      );
+    const shipsLater = beforeRelease.length ? ` Before the release that ships it: ${beforeRelease.join(', and ')}.` : '';
+    if (beforeMerge.length) {
+      const atOnce = !release && (data || review) ? ' (a merge reaches users at once)' : '';
+      lines.push(`**What you do:** before you merge${atOnce}: ${beforeMerge.join(', and ')}. Then test by hand and merge.${shipsLater}`);
+    } else if (beforeRelease.length) {
+      lines.push(`**What you do:** test by hand and merge as usual.${shipsLater}`);
     } else {
       lines.push('**What you do:** test by hand (the PR\'s "How to test by hand"), then merge.');
     }
@@ -465,14 +485,17 @@ async function main(argv) {
 
   if (args.mode === 'pr') {
     if (!args.base || !args.head || !args['body-file'] || !args.pr) {
-      console.error('usage: summary.mjs pr --base <ref> --head <ref> --body-file <file> --pr <n> [--agents <AGENTS.md>] [--release-workflow <release.yml>] [--print]');
+      console.error('usage: summary.mjs pr --base <ref> --head <ref> --body-file <file> --pr <n> [--author <login>] [--agents <AGENTS.md>] [--release-workflow <release.yml>] [--print]');
       return 1;
     }
     const body = readFileSync(args['body-file'], 'utf8');
     const mergeBase = run('git', ['merge-base', args.base, args.head]).trim();
     const patch = run('git', ['-c', 'core.quotepath=off', 'diff', '--no-ext-diff', '--no-textconv', '--no-color', '--src-prefix=a/', '--dst-prefix=b/', '-M', mergeBase, args.head]);
     const globs = args.agents && existsSync(args.agents) ? riskyPaths(readFileSync(args.agents, 'utf8')) : [];
-    const flags = risks({ files: parsePatch(patch), integrity: analyze({ base: args.base, head: args.head, body }), globs });
+    // The protected paths come from the protected.json next to gates.mjs: in pr-gates, the
+    // trunk's copy, which the PR cannot edit.
+    const gates = checkGates({ ...diffInput({ base: args.base, head: args.head }), body: '', author: args.author }).touched;
+    const flags = risks({ files: parsePatch(patch), integrity: analyze({ base: args.base, head: args.head, body }), globs, gates });
     const comment = prComment({ flags, release, number: args.pr, testsReason: testsChangedSection(body) });
     console.log(comment);
     if (args.print) return 0;

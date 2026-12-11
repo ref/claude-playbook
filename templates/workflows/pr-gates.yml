@@ -116,9 +116,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           cd pr
           node ../gate/.agents/scripts/pr-summary/summary.mjs pr \
             --base "origin/$BASE_REF" --head HEAD --body-file "$RUNNER_TEMP/pr-body.md" \
-            --pr "$PR_NUMBER" --agents ../gate/AGENTS.md \
+            --pr "$PR_NUMBER" --author "$PR_AUTHOR" --agents ../gate/AGENTS.md \
             --release-workflow ../gate/.github/workflows/release.yml

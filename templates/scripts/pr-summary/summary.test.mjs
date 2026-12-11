@@ -161,6 +161,49 @@ test('the flags: database, deletes, a risky area, weakened tests, each once', ()
   assert.deepEqual(risks({ files: [{ path: 'src/a.ts', oldPath: 'src/a.ts', added: ['cache.delete(k)'] }] }), []);
 });
 
+test('a gates change and a spec or plan are flagged, after the other flags', () => {
+  const file = (path, oldPath = path) => ({ path, oldPath, added: [] });
+  const files = [file('docs/specs/x.md', null), file(null, 'docs/plans/old.md'), file('docs/specsheet.md'), file('src/a.ts')];
+  const flags = risks({ files, gates: ['.github/workflows/ci.yml', 'package.json (scripts)'] });
+  assert.deepEqual(
+    flags.map((f) => [f.kind, f.files.map((x) => x.path)]),
+    [
+      ['gates', ['.github/workflows/ci.yml', 'package.json (scripts)']],
+      ['spec', ['docs/specs/x.md', 'docs/plans/old.md']],
+    ],
+  );
+  assert.deepEqual(risks({ files: [file('docs/specsheet.md'), file('src/a.ts')], gates: [] }), []);
+});
+
+const GATES = { kind: 'gates', files: [{ path: '.githooks/pre-push' }] };
+const SPEC = { kind: 'spec', files: [{ path: 'docs/specs/x.md' }] };
+
+test('a gates or spec PR waits for a reviewer\'s approve before the merge, release workflow or not', () => {
+  for (const flag of [GATES, SPEC]) {
+    for (const release of [true, false]) {
+      const comment = prComment({ flags: [flag], release, number: 5 });
+      const label = `${flag.kind}, release ${release}`;
+      assert.match(comment, /\*\*Risk: needs a review\.\*\*/, label);
+      assert.match(comment, /before you merge: run `\/review 5` in a fresh session and wait for its approve\. Then test by hand and merge\./, label);
+      assert.doesNotMatch(comment, /, then merge\.|merge as usual/, label);
+      assert.deepEqual(readFlags(comment).map((f) => f.kind), [flag.kind], label);
+    }
+  }
+  assert.match(prComment({ flags: [GATES], release: true, number: 5 }), /Changes the gates:\*\* `\.githooks\/pre-push`/);
+  assert.match(prComment({ flags: [SPEC], release: true, number: 5 }), /A spec or plan:\*\* `docs\/specs\/x\.md`/);
+});
+
+test('a gates PR that also touches data: the approve before the merge, the backup before the release', () => {
+  const comment = prComment({ flags: [...DATA, GATES], release: true, number: 5 });
+  assert.match(
+    comment,
+    /before you merge: run `\/review 5` in a fresh session and wait for its approve\. Then test by hand and merge\. Before the release that ships it: take a backup of the database by hand, and run `\/review release`/,
+  );
+  const direct = prComment({ flags: [...DATA, GATES], release: false, number: 5 });
+  assert.equal(direct.match(/\/review 5/g).length, 1, 'one review, not two');
+  assert.match(direct, /before you merge \(a merge reaches users at once\): take a backup of the database by hand, and run `\/review 5`/);
+});
+
 test('a normal PR says so and what to do', () => {
   const comment = prComment({ flags: [], release: true, number: 5 });
   assert.ok(comment.startsWith(PR_MARKER));
@@ -194,6 +237,9 @@ test('a database change alone asks for the backup, not a review', () => {
   const comment = prComment({ flags: [DATA[0]], release: true, number: 5 });
   assert.match(comment, /take a backup of the database by hand\./);
   assert.doesNotMatch(comment, /\/review/);
+  const direct = prComment({ flags: [DATA[0]], release: false, number: 5 });
+  assert.match(direct, /before you merge \(a merge reaches users at once\): take a backup of the database by hand\. Then/);
+  assert.doesNotMatch(direct, /\/review/);
 });
 
 test('weakened tests quote the reason, or say pr-gates waits for one', () => {
@@ -383,6 +429,46 @@ test('pr --print reads the repository in the working directory', () => {
   assert.match(res.stdout, /Weakens existing tests:\*\* `src\/a\.test\.ts` \(1 check removed\)/);
   assert.match(res.stdout, /The PR's reason: src\/a\.test\.ts: one check repeated the other\./);
   assert.match(res.stdout, /before you merge/, 'no release workflow given');
+});
+
+test('pr --print flags a gates change and a spec from the trunk\'s protected.json', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pr-summary-'));
+  const git = (...args) => {
+    const res = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr);
+  };
+  const write = (path, text) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  const pkg = (scripts, deps) => JSON.stringify({ scripts, dependencies: deps });
+  git('init', '-q', '-b', 'main');
+  write('.githooks/pre-push', '#!/bin/sh\nexit 0\n');
+  write('package.json', pkg({ test: 'vitest' }, { a: '1' }));
+  write('body.md', '## What changed\n\nx\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'init');
+  const print = () => {
+    const res = spawnSync(process.execPath, [script, 'pr', '--base', 'main', '--head', 'HEAD', '--body-file', 'body.md', '--pr', '3', '--print'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr);
+    return res.stdout;
+  };
+
+  git('switch', '-q', '-c', 'deps');
+  write('package.json', pkg({ test: 'vitest' }, { a: '2' }));
+  git('commit', '-q', '-am', 'deps');
+  assert.match(print(), /\*\*Risk: normal\.\*\*/, 'a dependency bump is not a gate');
+
+  git('switch', '-q', '-c', 'gates', 'main');
+  write('.githooks/pre-push', '#!/bin/sh\n');
+  write('package.json', pkg({ test: 'true' }, { a: '1' }));
+  write('docs/specs/x.md', '# x\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'gates');
+  const out = print();
+  assert.match(out, /Changes the gates:\*\* `\.githooks\/pre-push`, `package\.json \(scripts\)`/);
+  assert.match(out, /A spec or plan:\*\* `docs\/specs\/x\.md`/);
+  assert.match(out, /run `\/review 3` in a fresh session and wait for its approve/);
 });
 
 test('release without a release workflow does nothing', () => {

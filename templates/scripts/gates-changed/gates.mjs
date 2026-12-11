@@ -122,6 +122,18 @@ function blob(rev, path) {
   return res.status === 0 ? res.stdout : null;
 }
 
+// The diff `check` reads: the files between base and head, and each file's two versions.
+// --no-renames: a move out of a protected path must list the path it left. -z: a path with a
+// quote or a non-ASCII name comes through as it is, not C-quoted. The repository under
+// analysis is data: no external diff drivers or textconv filters.
+export function diffInput({ base, head }) {
+  const files = git(['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', '-z', `${base}...${head}`])
+    .split('\0')
+    .filter(Boolean);
+  const mergeBase = git(['merge-base', base, head]).trim();
+  return { files, versions: (path) => ({ base: blob(mergeBase, path), head: blob(head, path) }) };
+}
+
 function main(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i += 2) {
@@ -132,19 +144,10 @@ function main(argv) {
     console.error('usage: gates.mjs --base <ref> --head <ref> --body-file <file> [--author <login>]');
     return 1;
   }
-  // The repository under analysis is data: no external diff drivers or textconv filters.
-  // --no-renames: a move out of a protected path must list the path it left. -z: a path
-  // with a quote or a non-ASCII name comes through as it is, not C-quoted.
-  const files = git([
-    'diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', '-z', `${args.base}...${args.head}`,
-  ])
-    .split('\0')
-    .filter(Boolean);
-  const mergeBase = git(['merge-base', args.base, args.head]).trim();
-  const versions = (path) => ({ base: blob(mergeBase, path), head: blob(args.head, path) });
   let result;
   try {
-    result = check({ files, body: readFileSync(args['body-file'], 'utf8'), author: args.author, versions });
+    const input = diffInput({ base: args.base, head: args.head });
+    result = check({ ...input, body: readFileSync(args['body-file'], 'utf8'), author: args.author });
   } catch (error) {
     console.error(error.message);
     return 1;
