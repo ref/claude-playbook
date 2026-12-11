@@ -3,6 +3,8 @@
 // leaves to the human, so the rule holds even when a session forgets it. Claude Code sends
 // the tool call as JSON on stdin; exit 2 blocks the call and shows stderr to the agent.
 // Anything it cannot parse is let through: a broken hook must not wedge every session.
+// A push to the trunk is not its job: a bare `git push` names no branch, so the text cannot
+// tell; the pre-push hook and the branch ruleset stop that push.
 //
 // The rules match the command's text, not a parse of it. Wherever a forbidden command
 // appears (a `bash -c` string, a here-string, a pipe into a shell, `node -e`, a heredoc), it

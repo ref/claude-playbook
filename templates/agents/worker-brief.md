@@ -25,7 +25,8 @@ sections are filled with real evidence; the wait after the PR (`ship` step 6) en
 or needs the human; you have reported.
 **Rules:** `AGENTS.md` is already loaded (`CLAUDE.md` imports it); read the spec, the plan
 and the issue (body and
-comments). Your worktree is new: install the dependencies first (`pnpm install
+comments). Your worktree is new: set it up first the way `AGENTS.md` says a fresh worktree
+is set up; where it says nothing, install the dependencies (`pnpm install
 --frozen-lockfile`). Follow `.agents/skills/ship/SKILL.md` to open the PR.
 **Scope:** the smallest change that satisfies the issue. No refactors. No tests beyond the
 behavior you change. No tooling set up to produce evidence (no browser, no screenshot or

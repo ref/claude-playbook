@@ -26,7 +26,8 @@ you may write freely. Two standing cases:
   `attribution` keys (`commit` and `pr` empty: no trailer in commits, no footer in PR
   bodies; `sessionUrl: false`: no claude.ai session link in commits and PR bodies), its
   allow rules and one `PreToolUse` hook (`.agents/scripts/guard/guard.mjs`, which refuses
-  the commands `AGENTS.md` leaves to the human); the repository's own settings, permissions
+  the commands `AGENTS.md` leaves to the human, except a push to the trunk: the pre-push
+  hook and the ruleset stop that one); the repository's own settings, permissions
   and hooks beside them (its own `PreToolUse` hooks included) are untouched. The allow
   rules keep a worker in a background tab from stalling on a permission prompt. One names
   one file, the PR wait that `ship` runs in the background
@@ -135,6 +136,10 @@ Also write:
   `.claude/worktrees/**` to the ignores of every tool that reports the probe: ESLint's
   `ignores`, Vitest's `exclude` (extending `configDefaults.exclude`, not replacing it), the
   same for the others. Delete the probe after.
+- **Worktree setup**: `AGENTS.md` "Branch discipline" says how a fresh worktree is set up
+  (workers and the reviewer follow it); the default is `pnpm install --frozen-lockfile`.
+  Where the project has its own setup (a script that also writes the worktree's `.env`, say),
+  put that command there instead and drop the placeholder note.
 - **Tests**: no test script at all → drop the test step, mark the gate line aspirational and
   say so plainly. Never write a fake passing command.
 - **Node**: `ci.yml` reads `.nvmrc`; create one from the local `node -v` major if absent.

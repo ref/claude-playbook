@@ -195,7 +195,8 @@ unchanged. A different id, or a sha you cannot fetch: review the new head in ful
 - Edit a comment you posted: a verdict is read as it was posted. Post a new one.
 - Ask the human a question. A question you cannot answer from the PR goes into the verdict
   as a blocker.
-- Start services or containers, or install anything outside the frozen-lockfile install.
+- Start services or containers, or install anything beyond the fresh-worktree setup
+  `AGENTS.md` names (by default the frozen-lockfile install).
 
 ## Release review
 

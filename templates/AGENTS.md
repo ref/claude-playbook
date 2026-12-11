@@ -18,7 +18,9 @@ rules").
 - **Agents never approve and never merge**, never enable auto-merge, never run a release
   workflow, never push to or rewrite `{{DEFAULT_BRANCH}}` (commit and push freely on your
   own branch only), never force-push, never bypass the pre-push hook. A `PreToolUse` hook
-  (`.agents/scripts/guard/`) refuses those commands; never work around it. Green CI is not
+  (`.agents/scripts/guard/`) refuses the merge, approve, auto-merge, workflow-run,
+  force-push and hook-bypass commands; a push to `{{DEFAULT_BRANCH}}` is stopped by the
+  pre-push hook and the branch ruleset. Never work around any of them. Green CI is not
   permission to merge.
 
 ## Your boundaries
@@ -60,6 +62,9 @@ a schema change, an architectural choice; when unsure, substantial) → a spec a
 
 - Each task gets a fresh branch from the latest trunk:
   `git fetch origin --prune && git switch -C <fix|feat|chore>/<name> origin/{{DEFAULT_BRANCH}}`.
+- A fresh worktree is set up before any work: `pnpm install --frozen-lockfile`. _(Replace
+  with the project's own setup where it has one, for example a script that also writes the
+  worktree's `.env`.)_
 - One branch = one PR = one logical change. Never reuse a branch after its merge.
 - Rebase onto the trunk before opening the PR; after that, bring the trunk in by merge,
   never a rebase (it would need a force push). Never commit over unresolved conflicts.
