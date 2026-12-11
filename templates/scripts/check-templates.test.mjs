@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -117,4 +117,18 @@ test('CLI exits 1 on a broken template tree and 0 on the repository', () => {
   assert.equal(spawnSync(process.execPath, [cli, broken], { encoding: 'utf8' }).status, 1);
   const res = spawnSync(process.execPath, [cli], { encoding: 'utf8' });
   assert.equal(res.status, 0, res.stderr);
+});
+
+// The gitleaks action writes results.sarif into the workspace root and leaves it there; a
+// formatter that walks untracked files then fails `checks` on it (seen in an adopter). The
+// step right after the scan removes it, on the same condition, before anything reads the tree.
+test("ci.yml removes the gitleaks report right after the scan", () => {
+  const text = readFileSync(new URL('../workflows/ci.yml', import.meta.url), 'utf8');
+  const steps = text.split(/\n      - name: /).slice(1);
+  const scan = steps.findIndex((s) => /uses: gitleaks\/gitleaks-action@/.test(s));
+  assert.ok(scan >= 0, 'ci.yml has a gitleaks step');
+  const next = steps[scan + 1] ?? '';
+  const condition = (s) => /\n        if: (.*)/.exec(s)?.[1];
+  assert.match(next, /\n        run: rm -f results\.sarif\n/, 'the step after the scan removes results.sarif');
+  assert.equal(condition(next), condition(steps[scan]), 'the removal runs whenever the scan does');
 });

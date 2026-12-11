@@ -103,6 +103,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # The action always writes its report to results.sarif in the workspace root (and has
+      # already uploaded it as the gitleaks-results.sarif artifact) and never removes it. Left
+      # there, it is an untracked file that a formatter or linter walking the tree checks and
+      # fails on. Removed here so no adopter has to teach its tools to ignore it.
+      - name: Remove the secret scan report
+        if: github.event_name == 'pull_request'
+        run: rm -f results.sarif
+
       # Before setup-node, so its `cache:` finds a corepack-managed pnpm (the version comes
       # from package.json "packageManager").
       - name: Enable corepack
