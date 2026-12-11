@@ -57,7 +57,7 @@ test('installedPath maps template files to their installed locations', () => {
     'settings.json': '.claude/settings.json',
     worktreeinclude: '.worktreeinclude',
     'AGENTS.md': 'AGENTS.md',
-    'CLAUDE.md': 'CLAUDE.md',
+    'CLAUDE.template.md': 'CLAUDE.md',
   };
   for (const [from, to] of Object.entries(cases)) assert.equal(installedPath(from), to, from);
 });

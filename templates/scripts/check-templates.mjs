@@ -25,7 +25,8 @@ const SINGLE_FILE_MAP = {
   'settings.json': '.claude/settings.json',
   worktreeinclude: '.worktreeinclude',
   'AGENTS.md': 'AGENTS.md',
-  'CLAUDE.md': 'CLAUDE.md',
+  // Not named CLAUDE.md here: Claude Code would load it as this repository's own rules.
+  'CLAUDE.template.md': 'CLAUDE.md',
 };
 
 export function placeholders(text) {

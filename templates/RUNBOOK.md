@@ -13,18 +13,12 @@ not say, that is a bug in this page: file it.
 Four touchpoints, and only four: you answer the manager's planning questions, you have the
 spec reviewed and merge it, you hand-test, you approve and merge.
 
-- **Picking the model**. The model names and effort levels are in `.agents/routing.md`,
-  the one file that carries them; this page names only its rows. Set both in the session
-  with `/model` and `/effort`. The normal state is the task row; switch to think, then
-  switch back:
-  - TASK (`/do`, `/review`, `/status`, `/playbook-update`, small fixes): the task row. The
-    normal state.
-  - DISCUSSION (designing a feature, spec and plan, a hard bug): the discussion row.
-  - SERIOUS THINKING (architecture, an audit of a whole feature, a second opinion): the
-    serious-thinking row; maximum effort only for an audit.
-  - Effort is how long the model thinks per step: medium is normal; high is slower and
-    costs roughly 1.5–2×.
-- **Starting a task**: type `/do <n>` in a new session on the task model, in a Herdr tab
+- **Picking the model**: run your own sessions on whatever model you like; one strong
+  model for everything is fine, and nothing asks you to switch. What a session starts
+  itself (workers, subagents) gets its cheaper model from `.agents/routing.md`, the one
+  file that carries model names; a manager raises a worker's model for a hard task and
+  says why in the brief.
+- **Starting a task**: type `/do <n>` in a new session, in a Herdr tab
   in this repository (a second task at the same time: a tab started with
   `claude --worktree <short-name>`); in Herdr its workers appear as new tabs beside it.
   That session is the manager: it reads `AGENTS.md` and issue #n including its comments,

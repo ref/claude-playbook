@@ -40,8 +40,7 @@ new tab, wait for it and talk to it. What the playbook relies on (observed with 
 - Parallel workers run the gate at the same time. A project whose tests share one database
   needs a test database per worktree (derive its name from the worktree's directory), or
   its phases must run one after another.
-- Model and effort are set in the session with `/model` and `/effort`. A worker gets them as
-  launch flags (`.agents/routing.md`).
+- A worker gets its model and effort as launch flags (`.agents/routing.md`).
 - A review you start by hand (`/review <n>`) runs in a fresh session started anywhere in
   the repository: the `review` skill makes its own worktree on the PR head and removes it
   when done, so it never switches the branch under you or a manager.
@@ -124,11 +123,5 @@ ticked-but-unsaved box looks like a saved one.
 - [ ] Herdr: installed with its `hc` command, the repository open in a space (section 2).
 - [ ] `git config core.hooksPath .githooks` in every clone (the setting is per clone; the
   verification checklist in `docs/ADOPT.md` checks it).
-- [ ] Model and effort are set in the session with `/model` and `/effort`. The model names
-  and effort levels are in `.agents/routing.md`, the one file that carries them. Keep its
-  **task row** as the normal state (`/do`, `/review`, `/status`, `/playbook-update`, small
-  fixes). To think, switch to its **serious-thinking row** (architecture, an audit of a
-  whole feature, a second opinion; maximum effort only for an audit), and switch back when
-  done. Designing a feature, a spec and plan or a hard bug take its **discussion row**.
-  Effort is how long the model thinks per step: medium is normal, high is slower and costs
-  roughly 1.5–2×.
+- [ ] Your own sessions run on the model you like; nothing asks you to switch. Workers and
+  subagents take theirs from `.agents/routing.md`, the one file that carries model names.

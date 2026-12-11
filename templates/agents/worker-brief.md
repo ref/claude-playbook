@@ -23,7 +23,8 @@ stopped.
 pre-review (`/code-review` on your own diff) is done and its findings fixed; the PR body
 sections are filled with real evidence; the wait after the PR (`ship` step 6) ended green
 or needs the human; you have reported.
-**Rules:** read `AGENTS.md` first, then the spec, the plan and the issue (body and
+**Rules:** `AGENTS.md` is already loaded (`CLAUDE.md` imports it); read the spec, the plan
+and the issue (body and
 comments). Your worktree is new: install the dependencies first (`pnpm install
 --frozen-lockfile`). Follow `.agents/skills/ship/SKILL.md` to open the PR.
 **Scope:** the smallest change that satisfies the issue. No refactors. No tests beyond the

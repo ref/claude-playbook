@@ -2,9 +2,10 @@
 
 `AGENTS.md` carries the principles (the strongest tier thinks, a cheap tier executes, the
 reviewer is never the author's session); this file carries the current model names and is
-the only place to edit when models change. The human sets the model of a session by the
-kind of work, with `/model` and `/effort`: the task row is the normal state, and a session
-that needs to think switches to the serious-thinking row and back.
+the only place to edit when models change. The human runs their own sessions on whatever model they like
+(one strong model for everything is fine), and no skill asks them to switch: the rows for
+sessions the human starts are a suggestion. The rows for what a session starts itself (a
+worker, a subagent) are what that session uses, named explicitly.
 
 | Kind of work | Model | Effort |
 |---|---|---|

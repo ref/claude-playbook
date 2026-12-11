@@ -1,5 +1,7 @@
 # claude-playbook v2, milestone 1 — Implementation Plan
 
+> **History, not instructions.** This document describes the playbook as first designed; much of it (cloud workers, a scheduled reviewer, `/audit`) is gone. The templates and `docs/ADOPT.md` are the current state.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build the v2 playbook far enough to adopt it into one project and take one real PR

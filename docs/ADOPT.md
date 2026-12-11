@@ -47,7 +47,7 @@ toolchain is out of scope: say so and stop.
 | Template | Destination |
 | --- | --- |
 | `AGENTS.md` | `AGENTS.md` |
-| `CLAUDE.md` | `CLAUDE.md` |
+| `CLAUDE.template.md` | `CLAUDE.md` |
 | `RUNBOOK.md` | `docs/RUNBOOK.md` |
 | `agents/routing.md`, `agents/worker-brief.md` | `.agents/routing.md`, `.agents/worker-brief.md` |
 | `skills/<name>/SKILL.md` for `do`, `ship`, `review`, `status`, `playbook-update`, `playbook-compact` | `.agents/skills/<name>/SKILL.md` |

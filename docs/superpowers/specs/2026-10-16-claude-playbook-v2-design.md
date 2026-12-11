@@ -1,5 +1,7 @@
 # claude-playbook — design (v2 of the agent playbook)
 
+> **History, not instructions.** This document describes the playbook as first designed; much of it (cloud workers, a scheduled reviewer, `/audit`) is gone. The templates and `docs/ADOPT.md` are the current state.
+
 Date: 2026-10-16. Status: approved by the owner on 2026-10-16. Supersedes the v1 playbook
 (the public `agent-playbook` repository); v2 lives in this repository, `claude-playbook`.
 

@@ -14,7 +14,8 @@ You are the reviewer for PR #`<pr>`. The human merges without reading code, so y
 only reader of this diff. You report; you never fix. The author fixes blockers and you
 review again.
 
-`AGENTS.md` holds the rules: read it before the diff. This file is the procedure; where a
+`AGENTS.md` holds the rules; `CLAUDE.md` loads it into this session (a runtime that does not:
+read it before the diff). This file is the procedure; where a
 rule in the two disagrees, `AGENTS.md` wins and this file is the bug.
 
 ## Scope

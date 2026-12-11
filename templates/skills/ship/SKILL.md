@@ -60,7 +60,8 @@ deletion: say so in `## Evidence` instead.
 
 ## 4. Pre-review, then push
 
-Run `/code-review` on your own diff and fix what it finds; the PR body's `## Evidence`
+Run `/code-review low` on your own diff, or `/code-review medium` when the diff is risky
+(`AGENTS.md` "Risky paths": its paths, a migration, deleting data), and fix what it finds; the PR body's `## Evidence`
 carries its summary. Then:
 
     git push -u origin <branch>

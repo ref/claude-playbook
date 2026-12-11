@@ -27,12 +27,10 @@ review and merge, the hand test, the merge.
 
 ## 1. Read the rules
 
-Read `AGENTS.md` in full, then `.agents/routing.md`. If the repository has no `AGENTS.md`,
+`AGENTS.md` is already in your context (`CLAUDE.md` imports it): do not read it again.
+Read `.agents/routing.md`. If the repository has no `AGENTS.md`,
 say so and stop: this workflow is installed by following the playbook's ADOPT document.
 
-Then check your own model against `.agents/routing.md`. If this session runs on Opus or
-Fable and step 3 judges the work small and decided, say so in one line ("this is a task:
-the model rule says Sonnet for tasks") and continue; the nudge changes nothing else.
 
 ## 2. Read the issue, body and comments
 
@@ -101,11 +99,6 @@ option that satisfies the issue. When the human picks an option several times la
 the smallest, say so before you start.
 
 ## 4. Spec and plan
-
-A spec and a plan are the discussion row of `.agents/routing.md`. If this session runs on
-the task row, say so in one line before the interview ("a spec is discussion work: switch
-with `/model` and `/effort` to the discussion row") and go on with whatever the human
-picks.
 
 You write both, in this session, from an interview: never delegated. Use a brainstorming
 skill if one is installed; otherwise explore the context, ask one question at a time,
