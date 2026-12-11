@@ -20,6 +20,9 @@ import { pathToFileURL } from 'node:url';
 // `--no-veri…` stand for the whole option.
 const PART_RULES = [
   [/\bgit\b.*\bpush\b.*(\s--for[\w-]*|\s-[a-zA-Z]*f[a-zA-Z]*\b|\s\+\S)/, 'force push'],
+  // `--m…` is `--mirror`, `--pru…` is `--prune`: both force-update or delete remote
+  // branches beyond the one being pushed.
+  [/\bgit\b.*\bpush\b.*\s--(m|pru)[\w-]*/, 'a mirror or prune push (rewrites or deletes other branches)'],
   [/\bgit\b.*\bpush\b.*\s--no-veri\w*/, 'bypassing the pre-push hook'],
   // Pointing git at other hooks disarms the pre-push hook as surely as --no-verify. Reading
   // the setting, and setting it to `.githooks` (the adoption does), stay allowed.

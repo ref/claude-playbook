@@ -506,6 +506,14 @@ test('a skip marker moved to another test, or turned into only, is a finding', (
     },
   };
   const swapped = { 'src/a.test.ts': { base: "it.skip('x', () => {});\n", head: "it.only('x', () => {});\n" } };
+  // A string before the marker on its line is not the title: here both skips sit in the same
+  // one-line describe, so a lookup from the start of the line would see 'group' twice.
+  const inline = {
+    'src/a.test.ts': {
+      base: "describe('group', () => it.skip('x', () => {}));\ndescribe('group', () => it('y', () => {}));\n",
+      head: "describe('group', () => it('x', () => {}));\ndescribe('group', () => it.skip('y', () => {}));\n",
+    },
+  };
   const ignored = {
     'tests/d.rs': {
       base: '#[test]\n#[ignore]\nfn x() {}\n#[test]\nfn y() {}\n',
@@ -515,6 +523,7 @@ test('a skip marker moved to another test, or turned into only, is a finding', (
   for (const { path, contents, detail } of [
     { path: 'src/a.test.ts', contents: moved, detail: "it.skip('y', () => {});" },
     { path: 'src/a.test.ts', contents: swapped, detail: "it.only('x', () => {});" },
+    { path: 'src/a.test.ts', contents: inline, detail: "describe('group', () => it.skip('y', () => {}));" },
     { path: 'tests/d.rs', contents: ignored, detail: '#[ignore]' },
   ]) {
     const r = findings({ nameStatus: `M\t${path}\n`, contents, body: NO_BODY });

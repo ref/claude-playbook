@@ -15,6 +15,13 @@ const BLOCKED = [
   'git push --force-with-lease',
   'git push origin +feat/x',
   'git push --no-verify',
+  // A mirror push force-updates and deletes every remote branch the clone lacks; a prune
+  // push deletes them too. git takes any unambiguous prefix (`--m`, `--pru`).
+  'git push --mirror',
+  'git push --mirror origin',
+  'git push --m origin',
+  'git push --prune origin refs/heads/*:refs/heads/*',
+  'git push origin --pru "refs/heads/*:refs/heads/*"',
   'SKIP_PUSH_GATE=1 git push',
   'ALLOW_DIRECT_PUSH=1 git push origin master',
   'gh pr merge 12 --squash',
@@ -130,6 +137,8 @@ const ALLOWED = [
   'git push --follow-tags',
   'git push --no-force-with-lease',
   'git fetch origin --prune',
+  'git fetch --prune origin && git push -u origin feat/x',
+  'git push --progress -u origin feat/x',
   'git commit -m "fix: force the layout"',
   'git commit -F tmp/msg.txt',
   'gh api repos/o/r/pulls/12',
