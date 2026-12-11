@@ -256,8 +256,9 @@ export function prComment({ flags, release, number, testsReason = '' }) {
     }
     // With a release workflow, the data steps wait for the release; without one, a merge
     // reaches users at once, so they come before it. A gate or a spec waits for an approve
-    // before the merge either way.
-    const review = has('deletes') || has('risky');
+    // before the merge either way. A migration is risky (`AGENTS.md` "Risky paths"): it is
+    // reviewed like a deletion.
+    const review = data || has('risky');
     const reviewPr = `run \`/review ${number}\` in a fresh session and wait for its approve`;
     const beforeMerge = [];
     const beforeRelease = [];
@@ -308,7 +309,7 @@ export function releaseIssueBody({ tag, entries, limited = false }) {
       return hit.length ? `${ref(e)} ${hit.join(', ')}` : null;
     };
     const backup = entries.map(why(['database', 'deletes'])).filter(Boolean);
-    const review = entries.map(why(['deletes', 'risky'])).filter(Boolean);
+    const review = entries.map(why(['database', 'deletes', 'risky'])).filter(Boolean);
     const unknown = entries.filter((e) => e.flags === null).map(ref);
     lines.push('');
     if (backup.length + review.length + unknown.length === 0) {

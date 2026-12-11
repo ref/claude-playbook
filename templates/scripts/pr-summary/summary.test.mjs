@@ -233,13 +233,16 @@ test('without a release workflow the same comes before the merge', () => {
   assert.doesNotMatch(comment, /\/review release/);
 });
 
-test('a database change alone asks for the backup, not a review', () => {
+// AGENTS.md "Risky paths": a PR that changes a migration is risky, so it is reviewed too.
+test('a database change alone asks for the backup and the review', () => {
   const comment = prComment({ flags: [DATA[0]], release: true, number: 5 });
-  assert.match(comment, /take a backup of the database by hand\./);
-  assert.doesNotMatch(comment, /\/review/);
+  assert.match(comment, /Before the release that ships it: take a backup of the database by hand, and run `\/review release` in a fresh session\./);
   const direct = prComment({ flags: [DATA[0]], release: false, number: 5 });
-  assert.match(direct, /before you merge \(a merge reaches users at once\): take a backup of the database by hand\. Then/);
-  assert.doesNotMatch(direct, /\/review/);
+  assert.match(
+    direct,
+    /before you merge \(a merge reaches users at once\): take a backup of the database by hand, and run `\/review 5` in a fresh session and wait for its approve\. Then/,
+  );
+  assert.doesNotMatch(direct, /\/review release/);
 });
 
 test('weakened tests quote the reason, or say pr-gates waits for one', () => {
@@ -279,7 +282,13 @@ test('the release issue: nothing merged, nothing flagged, and what to do before 
     ],
   });
   assert.match(risky, /Take a backup of the database by hand: #13 changes the database, deletes data\./);
-  assert.match(risky, /Run `\/review release` in a fresh session: #14 touches a risky area; #13 deletes data\./);
+  assert.match(risky, /Run `\/review release` in a fresh session: #14 touches a risky area; #13 changes the database, deletes data\./);
+  const migration = releaseIssueBody({
+    tag: 'v41',
+    entries: [{ number: 15, sha: 'd', title: 'feat: a column', flags: [{ kind: 'database', files: [] }] }],
+  });
+  assert.match(migration, /Take a backup of the database by hand: #15 changes the database\./);
+  assert.match(migration, /Run `\/review release` in a fresh session: #15 changes the database\./);
   assert.match(risky, /Could not read `c0ffee1`: run `\/review release` to be safe\./);
   assert.match(risky, /- #13 fix: data — \*\*changes the database, deletes data\*\*/);
   assert.match(risky, /- `c0ffee1` chore: pushed @​someone — not read/);

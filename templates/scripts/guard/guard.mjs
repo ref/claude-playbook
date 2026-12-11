@@ -31,7 +31,8 @@ const PART_RULES = [
   [/\bgit\b.*\bconfig\b.*\score\.hookspath\s+(?!["']?\.githooks["']?(\s|$))[^\s-]/i, 'disarming the pre-push hook (core.hooksPath)'],
   // `gh` takes `-R o/r` before or after `pr`, so words may sit between the parts.
   [/\bgh\b.*\spr\s(.*\s)?merge\b/, 'merging a PR or enabling auto-merge'],
-  [/\bgh\b.*\spr\s(.*\s)?review\s.*\s(--approve\b|-[a-zA-Z]*a[a-zA-Z]*\b)/, 'approving a PR'],
+  // The flag may come right after `review`, before the number or with none.
+  [/\bgh\b.*\spr\s(.*\s)?review\s(.*\s)?(--approve\b|-[a-zA-Z]*a[a-zA-Z]*\b)/, 'approving a PR'],
   [/\bgh\b.*\sapi\s.*\bpulls\/\d+\/merge\b/, 'merging a PR'],
   [/\bgh\b.*\sworkflow\s(.*\s)?run\b/, 'starting a workflow by hand (a release is the human\'s click)'],
   [/\bgh\b.*\sapi\s.*\/actions\/workflows\/[^/\s]+\/dispatches\b/, 'starting a workflow by hand (a release is the human\'s click)'],
