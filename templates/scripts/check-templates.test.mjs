@@ -53,6 +53,7 @@ test('installedPath maps template files to their installed locations', () => {
     'workflows/ci.yml': '.github/workflows/ci.yml',
     'workflows/pr-gates.yml': '.github/workflows/pr-gates.yml',
     'githooks/pre-push': '.githooks/pre-push',
+    'githooks/commit-msg': '.githooks/commit-msg',
     'RUNBOOK.md': 'docs/RUNBOOK.md',
     'pull_request_template.md': '.github/pull_request_template.md',
     'dependabot.yml': '.github/dependabot.yml',

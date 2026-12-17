@@ -1,0 +1,14 @@
+#!/bin/sh
+# A commit never names the tool that wrote it: no Co-Authored-By for an AI, no session line,
+# no "Generated with" footer. A harness adds them on its own, and once such a commit is
+# pushed only a force-push removes the line, so this hook refuses the commit instead. The
+# list of lines lives in .agents/scripts/pr-hygiene/hygiene.mjs; `pr-gates` runs it on the
+# PR's title and body too.
+#
+# Enabled with the pre-push hook: git config core.hooksPath .githooks
+
+script=.agents/scripts/pr-hygiene/hygiene.mjs
+if [ ! -f "$script" ] || ! command -v node >/dev/null 2>&1; then
+  exit 0
+fi
+exec node "$script" --commit-msg-file "$1"

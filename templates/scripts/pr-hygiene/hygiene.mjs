@@ -1,6 +1,7 @@
 // PR shape: a conventional title (it becomes the squash-commit title), exactly one kind of
-// issue link, the template's headings, and filled sections. Dependabot PRs are checked
-// for the title only.
+// issue link, the template's headings, filled sections, and no AI attribution line.
+// Dependabot PRs are checked for the title only. The commit-msg hook runs the attribution
+// check on every commit message (`--commit-msg-file`).
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
@@ -21,6 +22,19 @@ const NO_ISSUE_RE = /^\s*no[ -]issue\s*\.?\s*$/im;
 // A list marker alone on a line is a template stub, not content.
 const MARKER_ONLY_RE = /^\s*(?:[-*]|\d+\.)?\s*$/;
 const DEPENDABOT_BODY_RE = /^\s*(?:Bumps |Updates the requirements on )/m;
+// A tool's signature on the human's work: the trailers and footers a harness adds to a commit
+// or a PR. Named lines only, so prose about a model ("the Claude API client") passes, and
+// never inside code, so a PR may still quote one. A co-author is refused by the tool's name
+// or address; `cursoragent` and `devin ai` rather than the bare words, which are people's
+// names too.
+const ATTRIBUTION_RES = [
+  /^[ \t]*co-authored-by:.*\b(?:claude|anthropic|copilot|openai|chatgpt|codex|gemini|aider|cursoragent|devin[- ]ai)\b.*$/im,
+  /^[ \t]*claude-session:.*$/im,
+  /^.*(?<![a-z])generated (?:with|by) \[?claude code\b.*$/im,
+  /^.*\u{1F916}.*$/mu,
+  /^.*\bclaude\.ai\/code\/session_.*$/im,
+  /^[ \t]*requested[- ]by:.*$/im,
+];
 
 // Fenced code blocks and inline code spans: a pasted log that says "resolves #9" is not
 // the PR's issue link (GitHub ignores keywords in code too).
@@ -28,6 +42,27 @@ export function withoutCode(text) {
   return String(text ?? '')
     .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm, '')
     .replace(/(`+)[^`\n][\s\S]*?\1/g, '');
+}
+
+// The first AI attribution line of a text, or null.
+export function attributionLine(text) {
+  const clean = withoutCode(String(text ?? '').replace(/\r\n?/g, '\n'));
+  for (const re of ATTRIBUTION_RES) {
+    const found = re.exec(clean);
+    if (found) return found[0].trim();
+  }
+  return null;
+}
+
+// A commit message as git will store it: an editor's comment lines and, under
+// `git commit -v`, the diff below the scissors line are not part of it.
+export function commitMessage(raw) {
+  const text = String(raw ?? '').replace(/\r\n?/g, '\n');
+  const scissors = text.search(/^# -{10,} >8 -{10,}$/m);
+  return (scissors === -1 ? text : text.slice(0, scissors))
+    .split('\n')
+    .filter((line) => !line.startsWith('#'))
+    .join('\n');
 }
 
 // Section name (lower case: `## What Changed` is the same section) -> trimmed content;
@@ -73,6 +108,12 @@ export function check({ title, body, author }) {
     return { ok: problems.length === 0, problems };
   }
 
+  // Read with the HTML comments opened up: a signature hidden in one is still a signature.
+  const signed = attributionLine(titleText) ?? attributionLine(String(body ?? '').replace(/<!--|-->/g, '\n'));
+  if (signed) {
+    problems.push(`PR carries an AI attribution line ("${signed}"): remove it, a PR never names the tool that wrote it`);
+  }
+
   const { sections } = parseSections(text);
 
   const linkText = withoutCode(text);
@@ -116,8 +157,16 @@ function main(argv) {
     if (!argv[i].startsWith('--') || argv[i + 1] === undefined) break;
     args[argv[i].slice(2)] = argv[i + 1];
   }
+  if (args['commit-msg-file']) {
+    const signed = attributionLine(commitMessage(readFileSync(args['commit-msg-file'], 'utf8')));
+    if (!signed) return 0;
+    console.error(`commit-msg: the message carries an AI attribution line ("${signed}").`);
+    console.error('commit-msg: remove it and commit again: a commit never names the tool that wrote it.');
+    return 1;
+  }
   if (!args['title-file'] || !args['body-file']) {
-    console.error('usage: hygiene.mjs --title-file <file> --body-file <file>');
+    console.error('usage: hygiene.mjs --title-file <file> --body-file <file> [--author <login>]');
+    console.error('       hygiene.mjs --commit-msg-file <file>');
     return 1;
   }
   const result = check({

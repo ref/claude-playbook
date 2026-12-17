@@ -113,8 +113,8 @@ compare it with the installed file. Two classes:
   set now or earlier, and "Risky paths" names no code that computes figures, ask ADOPT's
   question about those paths too.
 - **Kept identical to the playbook**: everything else adoption installed: the skills, the
-  script modules with their tests, the other workflows, the PR template, the pre-push
-  hook, the worker brief and routing files, `.claude/agents/worker.md` and
+  script modules with their tests, the other workflows, the PR template, the git
+  hooks (executable), the worker brief and routing files, `.claude/agents/worker.md` and
   `.claude/agents/refuter.md`. Compare byte for byte; a difference is drift to
   sync. Sort the files that differ by comparing the installed one with the template at the
   lock commit. **The same** (nobody changed it here), and new upstream files whose path is

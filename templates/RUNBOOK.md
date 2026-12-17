@@ -68,7 +68,8 @@ spec reviewed and merge it, you hand-test, you approve and merge.
 
 - **Dev servers**: only you start and stop them.
 - **After a fresh clone**: run `git config core.hooksPath .githooks`. The setting is per
-  clone and never committed, so a new clone starts with the pre-push lock disarmed.
+  clone and never committed, so a new clone starts with both hooks disarmed: the pre-push
+  lock, and the commit-msg check that refuses an AI attribution line.
 
 ## Approving and merging
 
@@ -136,7 +137,7 @@ can do the other's job:
 
 - Two required checks: **CI** (`checks`: gitleaks, format, lint, knip, type-check, the
   playbook script tests, build and the test suite, about two minutes), **pr-gates** (one
-  workflow, three gate steps: pr-hygiene — title, issue link, template sections —,
+  workflow, three gate steps: pr-hygiene — title, issue link, template sections, no AI attribution line —,
   test-integrity — deleted, skipped or weakened tests must be declared — and gates-changed
   — a PR touching a protected path needs a non-empty `## Gates changed` section; a fourth
   step writes the summary comment and never fails the check). Everything inside

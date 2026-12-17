@@ -38,8 +38,9 @@ you may write freely. Two standing cases:
   `gh pr edit`, `gh pr comment`, `gh issue create`, `gh issue edit`, `gh issue comment`);
   `gh pr merge` stays out, and the guard refuses it anyway.
 - An occupied `core.hooksPath` (husky, lefthook) is never re-pointed: offer chaining
-  (`sh .githooks/pre-push "$@" < /dev/stdin`) or moving the hook into their directory, and
-  say plainly that until resolved nothing blocks a direct push locally.
+  (`sh .githooks/pre-push "$@" < /dev/stdin`, `sh .githooks/commit-msg "$1"`) or moving the
+  hooks into their directory, and say plainly that until resolved nothing blocks a direct
+  push locally and nothing refuses a commit signed by an AI tool.
 
 ## What to install
 
@@ -58,7 +59,7 @@ toolchain is out of scope: say so and stop.
 | `workflows/ci.yml`, `pr-gates.yml`, `feature-merge.yml` | `.github/workflows/` |
 | `workflows/release.yml` (optional: only where a `Dockerfile` exists, "Arm the hook, offer the settings") | `.github/workflows/release.yml` |
 | `pull_request_template.md`, `dependabot.yml` | `.github/` |
-| `githooks/pre-push` | `.githooks/pre-push` (executable) |
+| `githooks/pre-push`, `githooks/commit-msg` | `.githooks/` (executable) |
 | `settings.json` | `.claude/settings.json` (merge, Rule 0) |
 | `worktreeinclude` | `.worktreeinclude` |
 
