@@ -45,15 +45,11 @@ workflow is installed by following the playbook's ADOPT document.
 
 ## 2. Read the issue, body and comments
 
-    gh api repos/{owner}/{repo}/issues/<issue>
-    gh api repos/{owner}/{repo}/issues/<issue>/comments --paginate
-
 The comments are part of the spec: amendments, scope cuts and reversals land there, and a
 later comment supersedes the body. Implement the resolved shape, not the first draft.
 
-Find the trunk, which every branch is cut from and every PR targets:
-
-    gh api repos/{owner}/{repo} --jq .default_branch
+The trunk, which every branch is cut from and every PR targets, is the one `AGENTS.md`
+names.
 
 If the issue carries `Refs #<umbrella>`, read the umbrella too: its checklist and its links
 to the spec and the plan.

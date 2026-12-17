@@ -3,9 +3,7 @@ name: ship
 description: Take a finished task branch to a pull request: rebase onto the trunk, run the full gate, break the new logic to prove the tests catch it, run the pre-review, push, open the PR with the evidence sections filled, then wait for the checks, fix what goes red and tell the human when it is ready. Use when asked to ship, push or open a PR for the current branch.
 ---
 
-You are shipping the current branch: bring it up to date with the trunk, run the gate,
-prove the tests, run the pre-review, push, open the PR, then wait for the checks and act on
-the outcome. Run this when the work is done and committed.
+You are shipping the current branch. Run this when the work is done and committed.
 
 **This file is the procedure and holds the rules of its own steps; `AGENTS.md` "Getting to
 the trunk" holds the ones every session needs.** A red step stops the ship; it is never
@@ -13,9 +11,7 @@ skipped. GitHub reads go through `gh api` (REST); the PR is opened and edited wi
 `gh pr create` and `gh pr edit`, which a permission setup can allow without allowing every
 API write. There are no draft PRs.
 
-Find the trunk, the base of every PR:
-
-    gh api repos/{owner}/{repo} --jq .default_branch
+`<trunk>` below is the trunk `AGENTS.md` names, the base of every PR.
 
 ## 1. Refuse to ship the wrong thing
 
@@ -73,8 +69,6 @@ Write the body to a scratch file outside the repository, following
 
     gh pr create --base <trunk> --head <branch> --title '<title>' --body-file <scratch file>
 
-It prints the new PR's URL; the number is its last part.
-
 If a PR already exists for this branch, the push updated it: do not open a second one.
 
 **Title:** a conventional commit (`feat(feed): …`); it becomes the squash-commit title and
@@ -105,8 +99,7 @@ fixed like a failed check, and counts as a fix round.
 
 You are woken when it ends. Its last line is one JSON object; act on `outcome`:
 
-- **`red`**: before any fix, check the trunk, with the trunk's name you resolved at the top
-  in place of `<trunk>`:
+- **`red`**: before any fix, check the trunk:
 
       gh api "repos/{owner}/{repo}/actions/workflows/ci.yml/runs?branch=<trunk>&event=push&per_page=10" --jq '[.workflow_runs[] | select(.conclusion != "cancelled")][0] | "\(.id) \(.status) \(.conclusion // "") \(.html_url)"'
 

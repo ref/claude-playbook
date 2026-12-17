@@ -23,13 +23,9 @@ rules.
 - You must be a fresh session. If this session did any work on the PR's branch, stop and
   say so.
 - GitHub reads go through `gh api` (REST); the verdict is posted with `gh pr comment`.
-  The reads you need:
-  - the PR: `gh api repos/<o>/<r>/pulls/<pr>` (head sha, base ref, body, title, author)
-  - the diff: `gh api -H "Accept: application/vnd.github.diff" repos/<o>/<r>/pulls/<pr>`
-  - the files: `gh api repos/<o>/<r>/pulls/<pr>/files --paginate`
-  - the issue: `gh api repos/<o>/<r>/issues/<n>` and its comments
-  - earlier verdicts: `gh api repos/<o>/<r>/issues/<pr>/comments --paginate`
-  - checks on the head: `gh api repos/<o>/<r>/commits/<sha>/check-runs`
+  Read the PR (head sha, base ref, body, title, author), its diff and its files, the issue
+  with its comments, the earlier verdicts among the PR's comments, and the check runs on
+  the head.
 - **Your own worktree.** Review in a worktree of your own, never in the checkout you were
   opened in: a manager or the human may be working there. Make it with the EnterWorktree
   tool, name `review-<pr>`: Claude Code creates it under `.claude/worktrees/`, copies the
@@ -74,8 +70,6 @@ guard whose helper returns the wrong default. Run the evidence and report what y
    say so and move on. A spec or plan PR is the exception: re-run the probes behind each
    claim marked verified, spot-check the claims the implementation will lean on, and treat
    an unlabeled claim about platform behavior as a blocker.
-6. Long commands (a full suite): run them in the background (the Bash tool's
-   `run_in_background`); you are woken when they end.
 
 ## What to check, in priority order
 
