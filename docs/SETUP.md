@@ -4,7 +4,7 @@
 machine; sections 3–4 are done once per repository. `<owner>` and `<repo>` below are your
 GitHub login and the repository name.
 
-The manager and every session run in **Herdr** (section 2). Everything that must hold lives
+Sessions run in any terminal or app that runs Claude Code (section 2). Everything that must hold lives
 on GitHub and in the repository. Nothing reviews a PR automatically: you start `/review` by
 hand, in a fresh session on any model or runtime, on a spec, plan or gates PR and before a
 risky release (where nothing is released by hand, before a risky PR's merge).
@@ -14,33 +14,29 @@ risky release (where nothing is released by hand, before a risky PR's merge).
 Everything runs under your own GitHub account and your own `gh auth` login. There are no
 extra accounts and no tokens to create.
 
-## 2. Herdr
+## 2. Where sessions run
 
-Sessions use your own `gh auth` login. Herdr is a terminal app whose terminals outlive its
-window, and `hc` is its command line: an agent in a Herdr tab can start another agent in a
-new tab, wait for it and talk to it. What the playbook relies on (observed with `hc` 0.1.23,
-2026-12-09):
+Sessions use your own `gh auth` login. Use any terminal or app you like: nothing in the
+playbook depends on it. What it relies on is Claude Code itself (observed with 2.1.350,
+2026-12-16; the worker file needs at least 2.1.248, the docs name 2.1.292 for a per-call
+effort):
 
-- Open the repository in a Herdr space and run the manager (`/do`) in a tab there, in the
-  main checkout. One manager per checkout: a second task at the same time gets its own tab
-  started with `claude --worktree <short-name>`, so the two never switch each other's
-  branch.
-- `/do` sees Herdr by itself (`hc` on the PATH and `$HC_TERMINAL_ID` set) and starts each
-  sub-issue's worker as a Claude Code session in a new tab of the same space
-  (`hc run … claude --worktree <name>`), waits for their reports, relays red checks to the
-  same worker and removes the worktree after the merge. Workers stay alive if the
-  manager's session ends; closing the Herdr window ends nothing.
-- Each worker's worktree is `.claude/worktrees/<name>` (gitignored by the adoption), and
-  Claude Code copies the gitignored files listed in `.worktreeinclude` into it.
-- Herdr shows each tab's Claude Code state by itself: working, done, idle. A worker waiting
-  for an answer shows done.
-- **Without Herdr** (another terminal, the desktop app) `/do` still works: each worker is a
-  subagent of the manager in its own worktree. You cannot watch it or talk to it while it
-  works, and it ends when the manager's session ends.
+- **The manager** (the `do` skill) runs in the main checkout. A second task at the same time
+  gets its own session started with `claude --worktree <short-name>`, so the two never switch
+  each other's branch. Their workers have a folder and a branch each; a shared test database
+  is the one thing they can still collide on (below).
+- **Workers** are built-in agents started from `.claude/agents/worker.md`, each in its own
+  worktree `.claude/worktrees/agent-<id>` (gitignored by the adoption), with the gitignored
+  files listed in `.worktreeinclude` copied in. Workers belong to the session that started
+  them: an app's own "new agent" button makes something the manager cannot see.
+- **Closing the session stops its workers**, their folders and commits stay. Reopen the same
+  session (`claude --resume`) and the manager continues them where they were. A sleeping
+  laptop or a usage limit stops a worker the same way.
+- **A session keeps the `CLAUDE.md` and `AGENTS.md` it started with.** After a playbook update
+  or a change of rules, open a new one.
 - Parallel workers run the gate at the same time. A project whose tests share one database
   needs a test database per worktree (derive its name from the worktree's directory), or
-  its phases must run one after another.
-- A worker gets its model and effort as launch flags (`.agents/routing.md`).
+  its phases, and its managers, must run one after another.
 - A review you start by hand (`/review <n>`) runs in a fresh session started anywhere in
   the repository: the `review` skill makes its own worktree on the PR head and removes it
   when done, so it never switches the branch under you or a manager.
@@ -120,8 +116,8 @@ ticked-but-unsaved box looks like a saved one.
 
 ## 4. The machine
 
-- [ ] Herdr: installed with its `hc` command, the repository open in a space (section 2).
+- [ ] Claude Code 2.1.292 or later (section 2): `claude --version`.
 - [ ] `git config core.hooksPath .githooks` in every clone (the setting is per clone; the
   verification checklist in `docs/ADOPT.md` checks it).
 - [ ] Your own sessions run on the model you like; nothing asks you to switch. Workers and
-  subagents take theirs from `.agents/routing.md`, the one file that carries model names.
+  subagents take theirs from `.agents/routing.md` and `.claude/agents/`.

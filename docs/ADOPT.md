@@ -29,7 +29,7 @@ you may write freely. Two standing cases:
   the commands `AGENTS.md` leaves to the human, except a push to the trunk: the pre-push
   hook and the ruleset stop that one); the repository's own settings, permissions
   and hooks beside them (its own `PreToolUse` hooks included) are untouched. The allow
-  rules keep a worker in a background tab from stalling on a permission prompt. One names
+  rules keep a background worker from stalling on a permission prompt. One names
   one file, the PR wait that `ship` runs in the background
   (`node .agents/scripts/pr-wait/wait.mjs`); never a wildcard such as
   `node .agents/scripts/*`, which would also match `node .agents/scripts/../../anything`.
@@ -51,6 +51,7 @@ toolchain is out of scope: say so and stop.
 | `CLAUDE.template.md` | `CLAUDE.md` |
 | `RUNBOOK.md` | `docs/RUNBOOK.md` |
 | `agents/routing.md`, `agents/worker-brief.md` | `.agents/routing.md`, `.agents/worker-brief.md` |
+| `agents/worker.md`, `agents/refuter.md` | `.claude/agents/worker.md`, `.claude/agents/refuter.md` (regular files: Claude Code reads agents only there) |
 | `skills/<name>/SKILL.md` for `do`, `ship`, `review`, `status`, `playbook-update`, `playbook-compact` | `.agents/skills/<name>/SKILL.md` |
 | `scripts/test-integrity/`, `scripts/pr-hygiene/`, `scripts/gates-changed/`, `scripts/ci-scope/`, `scripts/pr-wait/`, `scripts/guard/`, `scripts/feature-merge/`, `scripts/pr-summary/` (every file, tests included) | `.agents/scripts/<module>/` |
 | `workflows/ci.yml`, `pr-gates.yml`, `feature-merge.yml` | `.github/workflows/` |
@@ -127,6 +128,11 @@ Also write:
   bullet lines (the script reads those), and say that a project without `release.yml` has
   each such PR reviewed before its merge. Nothing found or confirmed → keep the placeholder
   and say that only a migration or a data deletion counts as risky then.
+- **The two lines about the human**: `AGENTS.md` "Questions to the human" opens with "The
+  human reads the code" and "An error is expensive", both `no` in the template. Ask the human
+  for both, one question each, and write the answers. Expensive means that people act on what
+  the product shows (money, stock, a company's records); it costs one strongest-model run per
+  report that explains differences in data, and nothing on other work.
 - **Worktrees and scratch out of the gate**: workers live in `.claude/worktrees/<name>`,
   inside the repository, with unfinished code, and the reviewer writes its probe tests to
   `tmp/` inside its worktree. A gate tool that walks into either fails a run on work that
@@ -220,6 +226,9 @@ One line per check: `PASS`, `FAIL` or `SKIP <reason>`, printed verbatim, never s
 
 1. The six skills are regular files under `.agents/skills/`, and each `.claude/skills/<name>`
    is a symlink that resolves. A real directory there = FAIL (a second copy drifts).
+   `.claude/agents/worker.md` and `.claude/agents/refuter.md` are regular files that git does
+   not ignore (`git check-ignore` prints nothing), and the two lines of `AGENTS.md` "Questions
+   to the human" each say `yes` or `no`.
    `.agents/playbook.lock` exists and its `commit` matches the clone's HEAD.
 2. `grep -rnE '\{\{[A-Z_][A-Z0-9_]*\}\}' AGENTS.md CLAUDE.md docs .agents .github .githooks`
    prints nothing; any hit = FAIL. (The `${{ … }}` of workflow expressions has spaces and

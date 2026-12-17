@@ -3,7 +3,13 @@ Closes #<n>
 
 ## What changed
 
-<!-- Three lines at most: what changed and why. -->
+<!-- Three lines at most: what changed and why. Where AGENTS.md says the human reads the code, one more line per file. -->
+
+## Decided without asking
+
+<!-- `nothing`, or each choice nobody asked for: what was decided, in plain words, and what it rests on (a rule, the spec, the data). -->
+
+nothing
 
 ## How to test by hand
 

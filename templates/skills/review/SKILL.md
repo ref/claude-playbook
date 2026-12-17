@@ -10,8 +10,8 @@ line above reads back as a literal `$ARGUMENTS`, take the number from the reques
 invoked you; nothing else here depends on substitution. `<o>/<r>` is the repository,
 `<sha>` the PR's head sha (full, 40 characters).
 
-You are the reviewer for PR #`<pr>`. The human merges without reading code, so you are the
-only reader of this diff. You report; you never fix. The author fixes blockers and you
+You are the reviewer for PR #`<pr>`. Unless `AGENTS.md` says the human reads the
+code, you are the only reader of this diff. You report; you never fix. The author fixes blockers and you
 review again.
 
 `AGENTS.md` holds the rules; `CLAUDE.md` loads it into this session (a runtime that does not:
@@ -232,5 +232,4 @@ did not get. The human is in this session: the report goes to them, not to GitHu
 
 ## Runtime notes
 
-Any runtime and any model the human picks (a local session, a Herdr tab, another
-agent): the same protocol and the same calls.
+Any runtime and any model the human picks (a local session, another agent): the same protocol and the same calls.

@@ -1,6 +1,6 @@
 // Checks the template tree: the only placeholder is {{DEFAULT_BRANCH}}, and every
-// `.agents/…`, `.github/…`, `.githooks/…` or `docs/…` path a template mentions will exist
-// in an adopted project. Stays in this repository; it is not installed.
+// `.agents/…`, `.claude/agents/…`, `.github/…`, `.githooks/…` or `docs/…` path a template
+// mentions will exist in an adopted project. Stays in this repository; it is not installed.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -25,6 +25,9 @@ const SINGLE_FILE_MAP = {
   'settings.json': '.claude/settings.json',
   worktreeinclude: '.worktreeinclude',
   'AGENTS.md': 'AGENTS.md',
+  // Claude Code reads agent definitions only from .claude/agents.
+  'agents/worker.md': '.claude/agents/worker.md',
+  'agents/refuter.md': '.claude/agents/refuter.md',
   // Not named CLAUDE.md here: Claude Code would load it as this repository's own rules.
   'CLAUDE.template.md': 'CLAUDE.md',
 };
@@ -46,7 +49,7 @@ export function installedPath(templatePath) {
   return null;
 }
 
-const REF_RE = /(?:^|[\s`'"(\[,])((?:\.agents|\.github|\.githooks|docs)\/[A-Za-z0-9._/-]*[A-Za-z0-9_])(?![A-Za-z0-9_])/gm;
+const REF_RE = /(?:^|[\s`'"(\[,])((?:\.agents|\.claude\/agents|\.github|\.githooks|docs)\/[A-Za-z0-9._/-]*[A-Za-z0-9_])(?![A-Za-z0-9_])/gm;
 
 export function brokenRefs(text, existingPaths) {
   const broken = new Set();

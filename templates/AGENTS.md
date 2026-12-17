@@ -1,10 +1,10 @@
 # Workflow (this project)
 
 Trunk-based: `{{DEFAULT_BRANCH}}` is the only branch that reaches users, and every change
-lands on it through a squash PR that the HUMAN approves and merges. The human does not read
-diffs: quality comes from CI, the author breaking their own code to prove the tests, a
-review by a fresh session of every spec and of risky changes before users get them, and the
-rules below. This file holds the rules; the skills in `.agents/skills/` hold the
+lands on it through a squash PR that the HUMAN approves and merges. Quality does not rest on
+the human reading diffs: it comes from CI, the author breaking their own code to prove the
+tests, a review by a fresh session of every spec and of risky changes before users get
+them, and the rules below. This file holds the rules; the skills in `.agents/skills/` hold the
 procedures. Rules about one area of the product live in `docs/rules/<topic>.md` ("Project
 rules").
 
@@ -30,19 +30,52 @@ approach exists, say so in the PR body (or stop and ask if it changes the task).
 silently narrow, widen or transform the task: "while I was in there" goes into a new issue.
 
 Agents never start or stop dev servers or any other long-running process. The exceptions:
-the PR wait, which reads GitHub and ends by itself, and a `do` manager's own workers, which
-it starts, waits on and closes.
+the PR wait, which reads GitHub and ends by itself, and a `do` manager's own workers and
+refuter.
+
+## Questions to the human
+
+**The human reads the code: no**
+**An error is expensive: no**
+
+- **Decide technical matters yourself** and list each in the PR under `## Decided without
+  asking`: what was decided, in words a user of the product understands, and what it rests
+  on (a rule, the spec, the data).
+- **Ask only** about what a user will notice and no rule or spec settles, money, deleting or
+  rewriting data, and what cannot be undone. One question at a time, in plain words, no file
+  names or internal terms: how it is now, what you advise and why, what changes after it.
+- **"I don't know" is an answer.** Then you decide, and it is recorded as the agent's
+  decision, open to re-check. Only what the human decided knowingly is recorded as theirs.
+- **A rule or an earlier decision is not proof.** When one contradicts the data, the code or
+  common sense in front of you, neither follow it nor fix it silently: say "the rule says X,
+  the data shows Y" with one real example, and ask.
+- **Why data differs is a claim to prove.** Compare all records with their source by script.
+  Check the reason on every differing record, against the rival that our side reads the
+  wrong place or computes wrong; one or two fitting examples prove nothing. "It exists
+  nowhere" needs a search of every table and record type, by name and by value; say what was
+  searched. Not proven → say "cause not established".
+- **The refuter** (`.claude/agents/refuter.md`, the strongest model) runs only where an error
+  is expensive AND a report compares data with its source and gives reasons for the
+  differences or gaps: once per report, all its claims together, before the human sees
+  them. What it marks as changing the decision becomes a question; the rest is listed in the
+  report, never dropped. Code, design, tests, taste and a bug whose fix a failing test
+  proves never start it; anywhere else only the human does.
+- **The human reads the code** → small PRs, and under `## What changed` one line per file:
+  what and why. **Does not** → no file-by-file notes; say what changed for a user, what was
+  checked and how, what could go wrong.
 
 ## Specs and plans
 
 An issue is a seed: two lines is a valid issue. The `do` skill decides what it needs:
-small and decided → done in place; small but resting on an unmade decision → ask first,
+small and decided → done in place; small but resting on an unmade decision of the kind
+"Questions to the human" sends to them → ask first,
 record the answer as a comment on the issue; substantial (more than one PR, a new subsystem,
 a schema change, an architectural choice; when unsure, substantial) → a spec and a plan.
 
-- **An agent-drafted issue records as decided only what the human actually said.** Every
-  product-visible choice the human did not voice is an `Open: <question>` line, and an
-  `Open:` line is an unmade decision: ask before code.
+- **An agent-drafted issue records as the human's only what the human actually said.** A
+  choice they did not voice is an `Open: <question>` line when "Questions to the human" sends
+  it to them (an unmade decision: ask before code), otherwise `Decided by the agent: <what,
+  and why>`.
 - The manager writes the spec and plan itself, after an interview with the human; never
   delegated. They land in one docs-only PR (`docs/specs/`, `docs/plans/`), reviewed before
   its merge.
@@ -181,7 +214,8 @@ procedure.
 
 Names and effort levels are in `.agents/routing.md`. Tasks and execution → the cheap tier;
 specs and plans → the middle; architecture, audits, second opinions → the strongest.
-Subagents get an explicit cheap model, never the parent's.
+Subagents get an explicit cheap model, never the parent's; the refuter is the one exception
+("Questions to the human").
 
 ## After a merge
 

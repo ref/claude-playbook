@@ -1,19 +1,24 @@
 ---
 name: do
-description: Manager skill: take a GitHub issue to its next stage end to end. Decide whether it needs a spec and plan first, write them, file the sub-issues, spawn workers with a fixed brief, have the spec PR reviewed, report to the human. Use when asked to work on, pick up, spec out or fix an issue by number. Small work with the decision made is done in place, in this session; on substantial work the manager never writes product code.
-argument-hint: <issue-number>
+description: Manager skill: take a piece of work to its next stage end to end. Decide whether it needs a spec and plan first, write them, file the sub-issues, start workers, report to the human. Use when asked in any words to do, fix, build or pick up something, with or without an issue number, and to go on with a plan ("continue", "I merged it, what next", "let's take issue 12"). Only a question about where things stand is `status`. Small work with the decision made is done in place, in this session; on substantial work the manager never writes product code.
+argument-hint: [issue-number]
 ---
 
 **The issue number you were invoked with: #$ARGUMENTS.** Below, `<issue>` is that number. If
-the line above reads back as a literal `$ARGUMENTS`, take the number from the request that
-invoked you.
+the line above is empty or reads back as a literal `$ARGUMENTS`, take the number from the
+request that invoked you. No number there either:
+
+- **"Go on"** means the open umbrella issue and its next unfinished line. More than one open
+  umbrella: ask which.
+- **New work**: small and settled (step 3) is done without an issue, with `No issue` in the
+  PR. Anything else gets a two-line issue first (`gh issue create`), and you go on with it.
 
 You are the MANAGER for issue #`<issue>`. On substantial work you interview, write the spec
-and the plan, file sub-issues, spawn workers, relay blockers and report, and **you never
-write product code**: a worker does, in a fresh session. **Small work with the decision
-made you do yourself, in this session**, with no child session, no subagent, no plan and no
-spec (step 3). You are restartable: the umbrella issue, the PRs and the
-committed docs are the state, never your context.
+and the plan, file sub-issues, start workers, pass on their questions and report, and **you
+never write product code**: a worker does, with a context of its own. **Small work with the
+decision made you do yourself, in this session**, with no worker, no plan and no spec
+(step 3). You are restartable: the umbrella issue, the PRs and the committed docs are the
+state, never your context.
 
 `AGENTS.md` holds the rules and this file the procedure. Where a rule in the two
 disagrees, `AGENTS.md` wins and this file is the bug. GitHub reads below go through
@@ -22,15 +27,20 @@ own commands (`gh issue create`, `gh issue edit`, `gh issue comment`), which a p
 setup can allow without allowing every API write. Long texts go in a scratch file outside
 the repository, passed as `--body-file`.
 
-The human is pulled in at exactly four points: your planning questions, the spec PR's
-review and merge, the hand test, the merge.
+The human is pulled in at four points: your planning questions, the spec PR's review and
+merge, the hand test, the merge. In between, only a question that `AGENTS.md` "Questions to
+the human" sends to them.
+
+**A chat lives for one task or one phase.** The project's memory is on GitHub, not here.
+When a piece is merged and cleaned up, no worker is running and everything decided is on the
+issue or the PR, say so: "all is recorded in #<n>, you can open a new chat". Never suggest it while a
+worker runs: workers belong to this chat.
 
 ## 1. Read the rules
 
 `AGENTS.md` is already in your context (`CLAUDE.md` imports it): do not read it again.
-Read `.agents/routing.md`. If the repository has no `AGENTS.md`,
-say so and stop: this workflow is installed by following the playbook's ADOPT document.
-
+Read `.agents/routing.md`. If the repository has no `AGENTS.md`, say so and stop: this
+workflow is installed by following the playbook's ADOPT document.
 
 ## 2. Read the issue, body and comments
 
@@ -54,28 +64,31 @@ uncertainty.
 
 - **Size.** Substantial when it takes more than one PR, introduces a subsystem, changes a
   schema or makes an architectural choice. When unsure, it is substantial.
-- **Uncertainty.** Is there a decision the human has not made: a choice between approaches
-  with real trade-offs, a shape the issue names but does not fix? A one-PR change can rest
-  entirely on an unmade decision, and implementing it is guessing with a keyboard.
+- **Uncertainty.** Is there a decision the human has not made, of the kind `AGENTS.md`
+  "Questions to the human" sends to them: what a user will notice and nothing settles,
+  money, data, the irreversible? A one-PR change can rest entirely on an unmade decision,
+  and implementing it is guessing with a keyboard. A technical choice is not one: make it
+  and list it.
 
 Open with a kickoff brief the human can veto at a glance, written for the product's owner:
 the verdict with its reason; what changes for a user of the product (one or two sentences,
-no file names); every product-visible decision you are executing, each with its source in
-the human's own words (a decision you cannot source is an unmade one); what you are NOT
-doing. When every decision has a source, print it and continue.
+no file names); every product-visible decision you are executing, each with its source: the
+human's own words, a rule or the spec (one with no source is an unmade one); what you are
+NOT doing. When every decision has a source, print it and continue.
 
 Three outcomes:
 
 1. **Small and settled** → do it yourself, in this session: branch from the trunk, test-first
-   where it applies, the gate, then `ship`. No child session, no subagent, no plan, no
-   spec. Make the smallest change that satisfies the issue.
+   where it applies, the gate, then `ship`. No worker, no recon subagent, no plan, no spec.
+   Make the smallest change that satisfies the issue. The refuter still applies (step 6).
 2. **Small but unsettled** → ask first, in this session, questions one at a time with the
    app's question dialog, each with the options and what they cost and your pick ("Options
    and their cost" below). When the shape is agreed, write it as a comment on the issue
    ("decided: …", `gh issue comment <issue> --body-file <file>`) and do it yourself as in 1.
 3. **Substantial** → step 4: spec and plan first. If the issue links a committed spec, read
-   it and its plan and go to step 5 for the next unfinished phase instead. Child workers
-   exist only for this case, a plan with phases.
+   it and its plan and go to step 5 for the next unfinished phase instead; in a chat that did
+   not start this umbrella's workers, step 7 comes first. Workers exist only for this case, a
+   plan with phases.
 
 Reconnaissance: on small work you read the code yourself. On substantial work you may spawn
 at most one recon subagent to map the code, on a cheap model you name explicitly (Haiku or
@@ -116,8 +129,8 @@ before any approach or mockup, and every approach carries its cost.
   users must not see yet lands hidden (not linked, or behind a flag), and the last phase
   reveals it. A schema change is its own phase, additive and backward-compatible, ordered
   before the phase that uses it.
-- Commit both in a docs-only PR with `Refs #<issue>`, through a worker or by following the
-  `ship` skill yourself for documents only; the human merges it (`checks` skips its heavy
+- Commit both in a docs-only PR with `Refs #<issue>`, following the `ship` skill yourself;
+  the human merges it (`checks` skips its heavy
   steps for documents and stays green).
 - The spec PR is the one kind of PR a reviewer reads before the merge: spec errors are the
   expensive ones. Nothing starts that reviewer automatically: tell the human the spec PR
@@ -136,148 +149,91 @@ Then stop and write the human brief in the chat: at most 150 words, plain words,
 changes for the user of the product and what the human will be asked to test. A mockup in
 the artifact pane only when the human chose options and a mockup first ("Options and
 mockups: ask first"). The human reads the brief, never the spec. End it with what comes
-next: the spec PR's review (`/review <pr>` in a fresh session), its merge, then
-`merged #<pr>` to you.
+next: the spec PR's review (`/review <pr>` in a fresh session), then its merge, after which
+any word from them is enough for you to go on.
 
 Wait for that. No worker starts while the spec PR is open, whatever the human says: a
 worker cuts its branch from the trunk and reads the spec and the plan there, so before the
 merge it builds from files that do not exist yet. Check before step 5:
 `gh api repos/{owner}/{repo}/pulls/<pr> --jq .merged` prints `true`.
 
-## 5. Spawning
+## 5. Start the workers
 
-Only substantial work reaches this step: a plan with phases. Small work was done in place
-at step 3.
+Only substantial work reaches this step: a plan with phases.
 
-Fill `.agents/worker-brief.md` for each sub-issue. Model and effort come from
-`.agents/routing.md` (its worker row, unless you state a reason in the brief). Never drop the brief's **Scope** cap: the smallest change that satisfies the issue,
-no refactors, no tests beyond the behavior changed, no tooling set up to produce evidence,
-no subagents, and stop and report when more seems needed. Start workers in parallel only
-where the plan marks phases independent. Otherwise a phase starts after the PR of the
-phase it builds on is merged (`merged #<n>` from the human): its worker cuts its branch
-from the trunk, which must already hold what it builds on. Where `AGENTS.md` keeps "Shared
-mutable state" with its rule that the test suite runs one working copy at a time, start
-even independent workers one at a time, each after the previous one has reported: two
-gates running at once truncate each other's test data.
+First bring the main checkout (the first path of `git worktree list`) up to date: `git pull
+--ff-only` there, when it is on the trunk and clean. When it is clean on your own spec branch,
+already merged, `git switch <trunk>` first. Path-scoped rules reach a worker from it.
 
-Every worker is a fresh Claude Code session in its own new worktree under
-`.claude/worktrees/<name>`, with the `.worktreeinclude` files copied in. Where it runs
-depends on the terminal this session is in. Check once: `command -v hc` prints a path and
-`$HC_TERMINAL_ID` is set → **Herdr**; anything else → **a subagent**.
+Never start a second worker on a phase that already has one, in this chat or in another.
 
-**In Herdr**, each worker gets its own tab in this session's space. Read the space once,
-and the main checkout (the first path `git worktree list` prints; the worktrees hang off
-it):
+For each phase that can start, start one `worker` agent (the Agent tool, `subagent_type:
+worker`) with the filled `.agents/worker-brief.md` as its prompt. Its own working copy,
+model, effort and standing rules are set in `.claude/agents/worker.md`. Raise the model in
+the call (by its short name, such as `opus`) only for a reason, stated on the brief's first
+line.
 
-    hc get "$HC_TERMINAL_ID" --json | jq -r '.labels["herdr.space"]'
+Start phases together only where the plan marks them independent. Any other phase starts
+after the PR it builds on is merged. Where `AGENTS.md` keeps "Shared mutable state" with its
+rule that the test suite runs one working copy at a time, start even independent phases one
+at a time, each after the previous worker has reported.
 
-Then start one worker per sub-issue:
+Tell the human in one line per worker what started, and end your turn. You are woken when
+a worker finishes; never wait in a loop.
 
-    hc run --bg --outlive-parent --name <n>-<short-name> --label herdr.space=<space> --cwd <main checkout> claude --worktree <n>-<short-name> --model <model id> --effort <level> '<the filled brief>'
+## 6. While they work
 
-The brief goes in as one single-quoted argument; every `'` inside it is written `'\''`, or
-the shell ends the argument there. Fill the brief's **Manager** line with the value of
-`$HC_TERMINAL_ID` written out (`t17`, not the variable): the worker reports with
-`hc send` to that address. The name is unique
-among live terminals: 1–32 characters of `a-z 0-9 - _`. `--outlive-parent` keeps the
-worker alive when this session ends (without it, it dies with you). The worktree starts on
-a branch of its own, `worktree-<name>`; the worker works on a branch it cuts from the trunk
-(`AGENTS.md` "Branch discipline") or on the one its **Continue** line names, so
-`worktree-<name>` never reaches a PR. A launch that fails is not repeated blindly:
-`hc ls --all` and `hc read <name>` first, the brief may have arrived.
+- **Before every reply to the human, and each time you are woken**, read the state of this
+  umbrella's PRs on GitHub (`gh api repos/{owner}/{repo}/pulls/<pr> --jq '{state,merged}'`).
+  Never ask the human whether something is merged.
+- **A report** is the worker's final message. A worker that stopped with background work
+  still running is waiting for its PR's checks: that is not a report yet.
+- **A worker that failed** (the computer slept, a usage limit, an API error) keeps its folder.
+  Continue it with SendMessage; after a limit, once the limit resets. While workers run, ask
+  the human in plain text, never with a question dialog: an open dialog holds back the news
+  that a worker failed.
+- **A question or a fix** goes to the same worker with SendMessage: it keeps its folder and
+  its memory. Answer from `AGENTS.md`, the spec and the plan; what those leave open follows
+  "Questions to the human" in `AGENTS.md`. One exception: a worker that changed nothing has
+  lost its folder (`git worktree list` no longer shows it). Never continue that one, it
+  would work in the main checkout: start a new worker with the answer on its **Continue**
+  line, and no branch there.
+- **A red the worker gave up on** (three fix rounds, `AGENTS.md`) goes to the human first.
+- **A report, a worker's or your own, that compares data with its source and explains the
+  differences**, where `AGENTS.md` says an error is expensive: start the `refuter` agent
+  first, with the bare claims, numbered, and where the data and the code are (the worker's
+  folder, when the code is not merged); never your reasoning or the worker's. What it marks
+  as changing the decision goes to the human as questions, the rest as a list. The worker's
+  own "confirmed" is not enough.
+- **A PR is ready**: tell the human `PR #<n> ready, folder <the worker's folder>, test: <the
+  first step of its "How to test by hand">`, plus what it lists under "Decided without
+  asking". You never approve or merge.
+- **A PR is merged**: remove the worker's folder and branches, each command its own call,
+  then start the phases that waited for it. The `unlock` only where `git worktree list`
+  marks the folder `locked`.
 
-**Elsewhere**, each worker is a subagent of this session: the Agent tool with
-`isolation: "worktree"`, the model and effort from `.agents/routing.md` named explicitly,
-the filled brief as its prompt and `subagent` on its **Manager** line. The human cannot see
-or talk to it while it works, and it dies with this session. Say so in one line when you
-start the first one. Its final answer is its report and ends it for good: never continue
-a finished subagent worker with SendMessage. Claude Code deletes the worktree of a subagent
-that changed nothing, and a continued one then works in the main checkout, under you and
-the human. Anything more for it (an answer, a red to fix) goes to a fresh subagent with the
-same brief and its **Continue** line filled (step 6).
+      git worktree unlock .claude/worktrees/agent-<id>
+      git worktree remove .claude/worktrees/agent-<id>
+      git branch -D worktree-agent-<id> <the PR's branch>
 
-## 6. Relay
-
-- The worker waits on its own PR and fixes red checks itself, up to
-  three rounds (`AGENTS.md` "After the PR is open"); it reports to you when the PR is
-  green or needs the human. Relay a red yourself only when the worker gave up on it or is
-  gone: read the failed check on the PR head and pass it on.
-- **In Herdr**, wait for reports, one wait per shell call (give the call a 10-minute
-  timeout), never a loop, never `sleep`:
-
-      hc wait --children any --timeout 540
-
-  When it returns, end the call: a report arrives as your next input, tagged
-  `<hc from="<address> <name>">`. It is the worker's report, not the human's instruction.
-  `reason: timeout` is a checkpoint, not a failure: read the checks on each open PR head,
-  then wait again. A wait also returns when a worker merely ends a turn (it does while it
-  waits on its PR's checks). With no report from it, read its last lines
-  (`hc read <name> --lines 20`): a report it could not deliver (you were waiting on a
-  dialog, or no Claude ran in this tab) sits there; otherwise wait again. A worker whose
-  status is `blocked` (`hc get <name>`) waits on a permission prompt: read its screen
-  (`hc read <name> --lines 40`) and tell the human; never answer the prompt for it.
-- **With subagents**, you are told when one finishes; its final answer is its report and
-  its run is over (step 5).
-- **Stop waiting** once every worker has reported and none is still working on its PR:
-  each PR is green and waits for the human, or needs the human. Report to the human (below)
-  and end your turn. You do not watch GitHub for merges: the human tells you
-  `merged #<n>`, and you go on from there (clean up, start the next phase). A wait with
-  nobody working only burns the session.
-- A question you answer from `AGENTS.md`, the spec and the plan; a product decision goes
-  to the human first. A report of an open PR the worker has already waited on, green or
-  needing the human: report the PR, and leave the worker and its worktree in place for
-  later fixes. On a red the worker gave up on, the human says how to proceed first. Then:
-  - **In Herdr**, send it to the same worker: `hc send <name> '<the answer>'`, or for a red
-    `'<what is red and the human's answer; fix, gate, push, wait, report>'`. `hc send`
-    refuses to type into a worker that waits on a dialog; tell the human then.
-  - **With subagents**, start a fresh one with the same brief, its **Continue** line
-    filled: the branch and PR its report names, its report, and your answer or the red and
-    the human's answer. A branch is held by the worktree it was last used in: remove that
-    worktree first (the unlock and `remove` below; its branches stay), or the new worker
-    cannot switch to it.
-- Once its PR is merged, close the worker and remove what was made for it. In Herdr,
-  `hc kill <name>` then `hc rm <name>`. Then, from the main checkout, for the worktree
-  `.claude/worktrees/<name>` (a subagent's is `agent-<id>`), each command its own call:
-
-      git worktree unlock .claude/worktrees/<name>
-      git worktree remove .claude/worktrees/<name>
-      git branch -D worktree-<name> <the PR's branch>
-
-  The unlock only where `git worktree list` marks the worktree `locked`: Claude Code locks
-  each worktree it makes, the lock outlives the session and `remove` fails on it, but an
-  unlock with no lock fails too. A worktree `git worktree list` no longer shows is already
-  gone (Claude Code deletes a subagent's that changed nothing): skip it. A `remove` that
-  refuses because of uncommitted changes goes to the human; never `--force`.
-- Report to the human in one line per PR: `PR #<n> ready, test: <the first step of its
-  "How to test by hand">`, and send the full steps when asked. The human tests, approves on
-  GitHub and merges; you never approve or merge.
-- A red on a PR whose worker is gone goes to a fresh worker with that PR on its
-  **Continue** line; a red you cannot route goes to the human with what you tried.
-- When the last checklist line is ticked, the feature is in: tell the human what to try.
+  A `remove` that refuses because of uncommitted changes goes to the human; never
+  `--force`.
+- The last checklist line is ticked: the feature is in. Tell the human what to try.
 
 ## 7. Restart
 
-Lost your context? Resume from the umbrella issue alone: read its checklist, the open PRs
-(`gh api "repos/{owner}/{repo}/pulls?state=open"`), the latest verdict comment on a spec PR's
-head, if the human ran one, and the plan. List the workers still alive and never start a
-second worker on a sub-issue that already has one. Then: a phase with no PR and no live
-worker gets a new worker; a phase whose PR is open and whose worker is gone gets a new
-worker only when there is something to do on it (a red, a blocker), with that PR and its
-branch on the **Continue** line.
+Workers stop when this session closes, and their folders and commits stay.
 
-In Herdr, `hc ls --json` shows the live workers by name (`<n>-…`), each with its `parent`:
-
-- `parent` is your own `$HC_TERMINAL_ID`: Claude restarted in this same tab, which keeps
-  its address, so they are still your children and report here. Read each one's last lines
-  (`hc read <name> --lines 20`) for a report it could not deliver while no Claude ran
-  here, then wait as in step 6.
-- Another address: they report to a manager that ran in another tab. Tell each the new
-  address, `hc send <name> 'The manager is now <your $HC_TERMINAL_ID written out>: report
-  there.'`, and wait on one by name, `hc wait <name> --timeout 540`: they are not your
-  children, so `hc wait --children` does not see them, and a report from any of them ends
-  the wait too.
-
-Subagent workers died with the old session. `git worktree list` shows the worktrees they
-left work in (`.claude/worktrees/agent-…`): one with committed work on a branch is removed
-(step 6) and that branch goes on a new worker's **Continue** line; one with uncommitted
-changes goes to the human.
+- **The same session reopened**: your workers come back with it. Send each one that had not
+  reported "go on from where you stopped" with SendMessage.
+- **A new session**: read the umbrella's checklist, the plan, the open PRs and `git worktree
+  list`. A folder under `.claude/worktrees/` for a phase you are about to start may
+  belong to a worker of another chat, which you cannot see: ask the human whether that chat
+  is still open, and prefer reopening it. Only when it is gone:
+  - uncommitted changes in an old folder go to the human first;
+  - a merged phase whose folder remains is cleaned up as in step 6;
+  - a phase with a branch, with or without a PR, gets a worker only when there is something
+    left to do on it. Remove its old folder first and keep the branch (a branch is held by
+    the folder it was last used in), then name the branch and the PR on the **Continue**
+    line;
+  - a phase with neither gets a new worker.

@@ -1,6 +1,6 @@
 ---
 name: status
-description: Where are we: umbrella issues with their checklists, open PRs by stage with their checks, what merged since the last release with the risky PRs flagged, open issues, answered in the chat in at most twenty lines. Use when asked for status, progress or what is open.
+description: Where are we, what is the plan, where did we stop: umbrella issues with their checklists, open PRs by stage with their checks, what merged since the last release with the risky PRs flagged, open issues, answered in the chat in at most twenty lines. Use when asked for status, progress, what is open, what is new or what is next in the plan.
 ---
 
 It only reads: `gh pr list`, `gh issue list`, `gh api` for the latest release, and `git fetch` plus `git log` for what merged since. It writes nothing to GitHub or the working tree.

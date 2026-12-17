@@ -15,30 +15,45 @@ spec reviewed and merge it, you hand-test, you approve and merge.
 
 - **Picking the model**: run your own sessions on whatever model you like; one strong
   model for everything is fine, and nothing asks you to switch. What a session starts
-  itself (workers, subagents) gets its cheaper model from `.agents/routing.md`, the one
-  file that carries model names; a manager raises a worker's model for a hard task and
+  itself (workers, subagents) gets its cheaper model from `.agents/routing.md` and
+  `.claude/agents/`; a manager raises a worker's model for a hard task and
   says why in the brief.
-- **Starting a task**: type `/do <n>` in a new session, in a Herdr tab
-  in this repository (a second task at the same time: a tab started with
-  `claude --worktree <short-name>`); in Herdr its workers appear as new tabs beside it.
-  That session is the manager: it reads `AGENTS.md` and issue #n including its comments,
-  decides what the issue needs (a spec and plan first, one question first, or a worker
-  right away), and reports back. For substantial work it interviews you, writes the spec and
-  the plan, files the sub-issues and gives you a brief of at most 150 words. You run
-  `/review <pr>` on the spec PR in a fresh session, merge it, and tell the manager
-  `merged #<pr>`: only then do the workers start.
-  Filing a two-line issue is fine: `/do` grows it when its turn comes.
-- **Hand-testing**: the manager tells you `PR #n ready, test: …`. The PR body's
-  `## How to test by hand` has at most five steps. Test in the worker's own folder,
-  `.claude/worktrees/<name>`: it is on the PR's branch and its `.env.local` is already
-  there. Do not switch branches in the main checkout while a manager runs there: the
-  branch changes under it.
+- **Starting a task**: say it in your own words in a Claude Code session in this repository,
+  in any terminal: "take issue 12", "fix this", "I merged it, go on".
+  Claude loads the `do` skill by itself; `/do <n>` does the same. That session is the
+  manager: it reads `AGENTS.md` and the issue, decides what the work needs (done on the spot,
+  one question first, or a spec and a plan), and reports back. For substantial work it
+  interviews you, writes the spec and the plan, files the sub-issues and gives you a brief of
+  at most 150 words. You run `/review <pr>` on the spec PR in a fresh session and merge it:
+  only then do the workers start.
+- **Workers** are Claude Code's own background agents, each in its own folder. You do not
+  start, watch or close them; their permission prompts appear in the manager's chat. They
+  belong to that chat: close it and they stop, reopen the same one (`claude --resume`) and
+  they go on.
+- **One chat per task or phase.** When the manager says that all is recorded and no worker
+  runs, open a new chat and ask "what is the plan?": the project's memory is on GitHub.
+- **Several tasks at once**: one manager per task, each with its own issue. Start the second
+  one with `claude --worktree <short-name>`, so the two never switch each other's branch.
+  Where the test suite uses one shared database, run one at a time: test runs erase each
+  other's data.
+- **Questions**: you are asked about what users notice, money, data and the irreversible; the
+  rest is decided for you and listed in the PR under `## Decided without asking`. "I don't
+  know" is a fine answer. The two lines at the top of `AGENTS.md` "Questions to the human"
+  set how: whether you read the code, and whether an error is expensive. With the second on
+  `yes`, explanations of data differences are first attacked by a fresh strongest-model agent,
+  once per report.
+- **Hand-testing**: the manager tells you `PR #n ready, folder …, test: …`. The PR body's
+  `## How to test by hand` has at most five steps. Test in that folder: it is on the PR's
+  branch and its `.env.local` is already there. Do not switch branches in the main checkout
+  while a manager runs there: the branch changes under it.
+- **Reading the code**: the PR's "Files changed" tab on GitHub. Leave your comments there and
+  tell the manager "read my comments on PR #n".
 - **Where are we**: each PR carries a summary comment from `pr-gates`: whether it changes
   the database, deletes data, weakens a test, touches a risky path, changes a gate or adds
   a spec or plan, and what you do about it. No comment on a PR means it could not be
   written ("When something looks broken"); it never means "nothing to do". With a release
   workflow, the pinned `Next release` issue lists what merged since the
-  last release. `/status` in any local session answers the rest in the chat: umbrellas
+  last release. `/status`, or "what is the plan?", in any local session answers the rest: umbrellas
   with their checklists, PRs by stage with their verdicts, open issues.
 - **Keeping the playbook current**: `/playbook-update` syncs this repository against the
   playbook (it says "up to date" in seconds when nothing moved); `/playbook-compact`, run
@@ -58,9 +73,9 @@ spec reviewed and merge it, you hand-test, you approve and merge.
 
 - Your merge click IS the merge decision. Agents never approve and never merge: that is a
   rule in `AGENTS.md`. Merge is squash only, by your button or auto-merge.
-- After merging a PR a `/do` manager reported, tell that manager `merged #<n>`. It does not
-  watch GitHub for your merge: the message is what makes it clean up the worker and start
-  the next phase.
+- After merging, write anything to the manager ("go on", "what next?"). It reads the merges
+  from GitHub before every reply, cleans up and starts the next phase; it does not notice a
+  merge while you are silent.
 - Two checks must be green: `checks`, `pr-gates`. A spec or plan PR, and a PR with a
   `## Gates changed` section, also need a reviewer's approve for the head before you merge;
   nothing checks that but you. Start it yourself: `/review <n>` in a fresh session in this
@@ -90,9 +105,10 @@ sub-issue.
 
 ## Routing
 
-Which model does which kind of work, and at what effort, is in `.agents/routing.md`; it is
-the one file to edit when models change. Child workers run on its worker row unless the
-manager states a reason in the brief; subagents are always named explicitly, never
+Which model does which kind of work, and at what effort, is in `.agents/routing.md`. When
+models change, edit it together with the `model:` lines of `.claude/agents/worker.md` and
+`.claude/agents/refuter.md`. Workers run on theirs unless the manager states a reason in the
+brief; other subagents are always named explicitly, never
 inherited.
 
 ## Dependency cooldowns (supply chain)

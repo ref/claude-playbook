@@ -88,9 +88,12 @@ human and any reviewer read them for truth.
 
 - **Issue link:** `Closes #<n>`, `Refs #<n>` for an umbrella that stays open, or `No issue`.
   Exactly one kind.
-- **`## What changed`:** three lines.
+- **`## What changed`:** three lines; where `AGENTS.md` says the human reads the code, one
+  more line per file, what and why.
+- **`## Decided without asking`:** every choice you made that nobody asked for, in plain
+  words, with what it rests on (`AGENTS.md` "Questions to the human"), or `nothing`.
 - **`## How to test by hand`:** at most five concrete steps, where to go, what to click,
-  what must happen; the only section the human reads before testing.
+  what must happen; the section the human tests by.
 - **`## Evidence`:** the gate's final lines, the tests added by name, each mutation of
   step 3 with the test that caught it (`removed the guest filter → "lists only mains"
   failed`), the pre-review's summary. Real output, never a claim. A screenshot only when one is cheap with tooling the
@@ -176,14 +179,15 @@ You are woken when it ends. Its last line is one JSON object; act on `outcome`:
 - **`green`**: call the human. Report `PR #<n> merged` when the human enabled auto-merge and
   the PR is merged (`gh api repos/{owner}/{repo}/pulls/<n> --jq .merged` prints `true`), else
   `PR #<n> ready to merge`; on a PR a reviewer reads (above), `PR #<n> green, needs your
-  review before the merge: /review <n> in a fresh session`. A merge deploys nothing where the project releases by hand, so
-  the report never says "deployed". You never merge, never approve, never enable
+  review before the merge: /review <n> in a fresh session`. Add what the PR lists under
+  "Decided without asking". A merge deploys nothing where the project releases by hand, so the
+  report never says "deployed". You never merge, never approve, never enable
   auto-merge: that is the human's optional click.
 - **`timeout`**, **`moved`**, **`closed`**, **`error`**: call the human with the JSON line.
   `timeout` means nothing decided in 30 minutes; `pending` names what never came.
 
 **Calling the human**: one line in your session (the PR number, the outcome, what they
-need to do). In Herdr the session's tab shows it finished by itself.
+need to do).
 
-When you were started by a manager (`do`), the reply to it is the same one line, sent when
-the wait ends green or needs the human, the way your brief's **Report** line says.
+When you are a worker started by a manager (`do`), that line goes into your report: your
+final message, sent when the wait ends green or needs the human.

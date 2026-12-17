@@ -48,6 +48,8 @@ test('installedPath maps template files to their installed locations', () => {
     'scripts/gates-changed/protected.json': '.agents/scripts/gates-changed/protected.json',
     'agents/routing.md': '.agents/routing.md',
     'agents/worker-brief.md': '.agents/worker-brief.md',
+    'agents/worker.md': '.claude/agents/worker.md',
+    'agents/refuter.md': '.claude/agents/refuter.md',
     'workflows/ci.yml': '.github/workflows/ci.yml',
     'workflows/pr-gates.yml': '.github/workflows/pr-gates.yml',
     'githooks/pre-push': '.githooks/pre-push',
@@ -110,6 +112,29 @@ test('scanTemplates requires skill frontmatter whose name matches the directory'
   assert.match(problems, /skills\/b\/SKILL\.md: .*name/);
   assert.match(problems, /skills\/c\/SKILL\.md: .*description/);
   assert.match(problems, /skills\/d\/SKILL\.md: .*frontmatter/);
+});
+
+test('a mention of an agent definition that no template installs is a broken reference', () => {
+  const dir = fixture({
+    'agents/worker.md': 'ok',
+    'AGENTS.md': 'see `.claude/agents/worker.md` and `.claude/agents/ghost.md`',
+  });
+  const problems = scanTemplates(dir);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /ghost/);
+});
+
+// The model is set in the agent's own frontmatter; the routing table repeats it for people.
+test('the routing table names the model and effort each agent definition sets', () => {
+  const root = new URL('../agents/', import.meta.url);
+  const routing = readFileSync(new URL('routing.md', root), 'utf8');
+  for (const name of ['worker', 'refuter']) {
+    const agent = readFileSync(new URL(`${name}.md`, root), 'utf8');
+    const row = routing.split('\n').find((line) => line.startsWith('|') && line.includes(`.claude/agents/${name}.md`));
+    assert.ok(row, name);
+    assert.ok(row.includes(`\`${/^model: (.+)$/m.exec(agent)[1]}\``), `${name}: model`);
+    assert.ok(row.trimEnd().endsWith(`| ${/^effort: (.+)$/m.exec(agent)[1]} |`), `${name}: effort`);
+  }
 });
 
 test('CLI exits 1 on a broken template tree and 0 on the repository', () => {

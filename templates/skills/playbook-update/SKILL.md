@@ -57,6 +57,10 @@ on the human's yes, the way ADOPT says.
 
 ## 5. Compare and sync
 
+**Work in flight keeps the rules it started with.** Before the first write, look for it
+(`git worktree list`, the open PRs): folders of workers under `.claude/worktrees/` mean a
+manager may be in the middle of a phase. Name them and ask the human whether to wait.
+
 The mapping from template to installed path is the install table in the playbook's ADOPT
 document (`ADOPT.md` in the clone's `docs` directory; read it there); the only value rendered
 is the default branch name (`gh api repos/{owner}/{repo} --jq .default_branch`), which
@@ -99,9 +103,13 @@ compare it with the installed file. Two classes:
   once as one diff; an adaptation with no place in the new shape is named, not silently
   lost. The human may also ask for this full comparison on any file, to find a hunk that
   never reached the project.
+  **A section with a value per project** (the two lines of `AGENTS.md` "Questions to the
+  human") arrives with the template's defaults: when it is new here, ask the human for each
+  value, as ADOPT describes them, and write the answers.
 - **Kept identical to the playbook**: everything else adoption installed: the skills, the
   script modules with their tests, the other workflows, the PR template, the pre-push
-  hook, the worker brief and routing files. Compare byte for byte; a difference is drift to
+  hook, the worker brief and routing files, `.claude/agents/worker.md` and
+  `.claude/agents/refuter.md`. Compare byte for byte; a difference is drift to
   sync. Show the diff, write on the human's yes.
 
 **An action pin that is newer in the project is not drift**, in either class. Dependabot
@@ -164,6 +172,8 @@ End with a report that a reader can check against this list:
   hunks **declined**. A run that found a difference in a project-owned file and applied nothing
   still says so: file name and the declined hunks, never silence and never "nothing to do";
 - new and removed upstream files and what was decided;
+- that the new rules reach only sessions started after the merge: open a new chat, and let
+  workers that are still running finish first;
 - the doc-size report;
 - the GitHub settings: matching, or each difference and whether it was fixed.
 

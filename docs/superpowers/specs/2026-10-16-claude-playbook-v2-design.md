@@ -437,6 +437,9 @@ runs agents in a git worktree each and exposes an orchestration CLI. The texts n
 
 ### Decision 2026-12-09: Herdr replaces Orca
 
+_Its worker launch is superseded 2026-12-16 by "Built-in workers, no terminal app" below; the
+reviewer's own worktree stays._
+
 Supersedes the Orca part of the decision of 2026-10-20 (its reviewer routine was already
 replaced by the review on demand). Orca was too heavy for what it gave: its one perk, a merge
 from its own window, is covered by a Herdr palette command. Two spikes on the first adopter
@@ -473,3 +476,29 @@ lighter setup. The texts now say:
   switches the branch under a manager.
 - **No marker for the human.** Orca's unread dot from `ship` is gone: Herdr shows a Claude
   Code session's state (working, done, idle) by itself.
+
+### Decision 2026-12-16: built-in workers, no terminal app
+
+Supersedes the worker launch of 2026-12-09. The discussion, the evidence and the probes are in
+issue 3 of this repository. The texts now say:
+
+- **Workers are Claude Code's own agents everywhere**, started from `.claude/agents/worker.md`,
+  which holds the model, the effort, the worktree, the one-hour cache and the standing rules.
+  `/do` names the agent and fills the brief; any terminal app is only a window. In the logs of
+  two projects terminal control was about half and two thirds of the manager's tool calls.
+- **A worker is continued with SendMessage**, also after its session was closed and reopened
+  [verified-by-execution]. The 2026-12-09 finding stands for one case: a worker that changed
+  nothing has lost its worktree and is replaced by a fresh one [verified-by-execution].
+- **A worker reads `AGENTS.md` from its own folder.** What it is started with is the copy the
+  manager's session loaded, however old; path-scoped rules come from the main checkout
+  [verified-by-execution].
+- **Merges are read from GitHub** before every reply; the human types no `merged #<n>`. A
+  background wait for a merge was tried and worked; left out, because the human sets the pace.
+- **Fewer, better questions.** Technical choices are made and listed under `## Decided without
+  asking`. Two lines per project say whether the human reads the code and whether an error is
+  expensive.
+- **The refuter.** Where an error is expensive, explanations of data differences go to a fresh
+  strongest-model agent before the human. A replay of 21 past explanations, 8 of them known to
+  be wrong: a Sonnet worker under the new rules found 1, a fresh Fable found the other 7
+  [verified-by-execution, one run; the list of known errors came from an earlier session of the
+  same model]. It runs once per report and on nothing else.
