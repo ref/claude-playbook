@@ -558,3 +558,32 @@ reports `trunk` (`red`, `green`, `pending`, `unknown`) on the same JSON line.
 Left as text on purpose: the `status` report, the same-patch check of `review` and the
 manager's cleanup after a worker. They run rarely, and a script with its tests would cost
 more to keep than the paragraphs do.
+
+### Decision 2026-12-17: an AI attribution line is refused by a check, and the worker reads less
+
+Twelve worker runs replayed six closed issues of two adopted projects, each once with the
+full playbook and once with a cut one (`AGENTS.md` of 750 to 1 100 words, no `ship`, no
+worker rules) [verified-by-execution: Sonnet workers in isolated copies, mechanical scoring,
+a blind judge per pair]. The gate was green in all twelve and every run's own tests failed
+on the base. The tests of the real fix passed in 3 of 6 full runs and 4 of 6 cut runs; the
+judge chose the cut run 4 times of 6. What the cut lost: the PR text passed `pr-gates` in 3
+of 6 (6 of 6 full), the author broke their own code in 2 of 6 (6 of 6 full), and where the
+line about attribution was missing, 2 of 3 runs signed their commit or PR as Claude: a cloud
+harness asks for those lines in every session.
+
+- **The attribution rule gets a check.** `hygiene.mjs` refuses a `Co-Authored-By` naming an
+  AI tool, a `Claude-Session:` line, a "Generated with Claude Code" footer, a session link,
+  a robot emoji and a `Requested-by:` line, outside code, in a PR's title and body
+  (`pr-gates`) and in a commit message (a new `.githooks/commit-msg`). The commit is refused
+  rather than reported later: once pushed, only a force push removes the line, and agents
+  never force-push. The hook works where `core.hooksPath` is set; a fresh clone that never
+  ran the project's install has neither hook.
+- **`worker.md` and `ship` lose what the cut runs did without**: the reasons behind the
+  steps, and the rules `AGENTS.md` already states. `ship` keeps its six steps and every
+  outcome of the wait; the mutation step stays, because the cut runs skipped it.
+- **`AGENTS.md` keeps every heading** (other files cite them by name) and every rule of the
+  manager and the reviewer: the experiment ran workers only, so nothing is known about
+  those. That is why it shrinks by a tenth and not by half.
+
+Not done: the commit messages of a PR are not checked in CI. A worker that pushed a signed
+commit could only fix it by rewriting the branch.
