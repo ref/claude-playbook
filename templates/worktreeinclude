@@ -1,6 +1,6 @@
-# Gitignored files Claude Code copies into every worktree it makes (a worker started with
-# `claude --worktree`, a worktree subagent); .gitignore syntax, one pattern per line. Only
-# files that are already gitignored are copied.
+# Gitignored files Claude Code copies into every worktree it makes (a worker's, the
+# reviewer's, a session started with `claude --worktree`); .gitignore syntax, one pattern per
+# line. Only files that are already gitignored are copied.
 #
 # Not a protected path, on purpose: the copies stay on this machine, in gitignored
 # `.claude/worktrees/`, inside the checkout whose `.env` a worker can already read as

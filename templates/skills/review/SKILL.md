@@ -234,7 +234,3 @@ did not get. The human is in this session: the report goes to them, not to GitHu
    `## Not executed`, then the last line `RELEASE: go` or `RELEASE: hold`. Offer to file
    one issue per blocker; file them only on the human's yes. Then leave your worktree
    (ExitWorktree, `remove`). You never fix, push or run the release.
-
-## Runtime notes
-
-Any runtime and any model the human picks (a local session, another agent): the same protocol and the same calls.

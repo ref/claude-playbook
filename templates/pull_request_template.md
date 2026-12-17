@@ -19,7 +19,7 @@ nothing
 
 ## Evidence
 
-<!-- The gate's final lines, the tests added by name, the pre-review's summary. A screenshot only when one is cheap with tooling the project already has; otherwise "How to test by hand" is the evidence for UI. Never set up a browser or screenshot pipeline for a PR. -->
+<!-- The gate's final lines, the tests added by name, each mutation with the test that caught it, the pre-review's summary. Real output, never a claim. A screenshot only when one is cheap with tooling the project already has; otherwise "How to test by hand" is the evidence for UI. Never set up a browser or screenshot pipeline for a PR. -->
 
 ## Tests changed
 

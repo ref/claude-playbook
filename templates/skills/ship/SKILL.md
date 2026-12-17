@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Take a finished task branch to a pull request: rebase onto the trunk, run the full gate, break the new logic to prove the tests catch it, run the pre-review, push, open the PR through the REST API with the evidence sections filled, then wait for the checks, fix what goes red and tell the human when it is ready. Use when asked to ship, push or open a PR for the current branch.
+description: Take a finished task branch to a pull request: rebase onto the trunk, run the full gate, break the new logic to prove the tests catch it, run the pre-review, push, open the PR with the evidence sections filled, then wait for the checks, fix what goes red and tell the human when it is ready. Use when asked to ship, push or open a PR for the current branch.
 ---
 
 You are shipping the current branch: bring it up to date with the trunk, run the gate,

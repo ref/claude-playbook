@@ -2,9 +2,9 @@
 
 Everything YOU run, click or must remember to operate this project day to day. Agents keep
 this file current: any PR that adds something human-facing (a command, a setting, an env
-var, a ritual) must update it, and the PR template's `## Docs` section and the reviewer's
-docs-honesty item enforce that. If you catch yourself remembering something this page does
-not say, that is a bug in this page: file it.
+var, a ritual) must update it. The PR template's `## Docs` section asks for it on every PR,
+and the reviewer's docs-honesty item checks it on the PRs that get a review. If you catch
+yourself remembering something this page does not say, that is a bug in this page: file it.
 
 ---
 
@@ -136,9 +136,10 @@ can do the other's job:
 
 - Two required checks: **CI** (`checks`: gitleaks, format, lint, knip, type-check, the
   playbook script tests, build and the test suite, about two minutes), **pr-gates** (one
-  workflow, three steps: pr-hygiene — title, issue link, template sections —,
+  workflow, three gate steps: pr-hygiene — title, issue link, template sections —,
   test-integrity — deleted, skipped or weakened tests must be declared — and gates-changed
-  — a PR touching a protected path needs a non-empty `## Gates changed` section). Everything inside
+  — a PR touching a protected path needs a non-empty `## Gates changed` section; a fourth
+  step writes the summary comment and never fails the check). Everything inside
   `checks` is a STEP, not a job of its own: GitHub bills per job rounded up to the minute.
   Where a release workflow runs the build and the browser smoke ("Releasing"), the Build
   step leaves `checks`.
