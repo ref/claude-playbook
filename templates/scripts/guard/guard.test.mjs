@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { check } from './guard.mjs';
+import { check, checkMcp, checkTool } from './guard.mjs';
 
 // The ratchet: every command any version of the guard refused, and every bypass ever
 // reported. Never delete a case. A command unblocked on purpose moves to
@@ -133,6 +133,56 @@ const BLOCKED = [
   // A request body on the lines after the command.
   "gh api graphql --input - <<'EOF'\n{\"query\":\"mutation { mergePullRequest(input:{}) { clientMutationId } }\"}\nEOF",
   'gh api repos/o/r/pulls/12/reviews --input - <<EOF\n{"event":"APPROVE"}\nEOF',
+  // The API address without `gh`, and the address a cloud session enables auto-merge at.
+  'curl -X PUT -H "Authorization: Bearer $(gh auth token)" https://api.github.com/repos/o/r/pulls/12/merge',
+  `curl -X POST https://api.github.com/repos/o/r/actions/workflows/release.yml/dispatches -d '{"ref":"master"}'`,
+  `curl https://api.github.com/graphql -d '{"query":"mutation { mergePullRequest(input:{}) { clientMutationId } }"}'`,
+  'gh api -X PUT repos/o/r/pulls/12/ccr/auto_merge -f merge_method=squash',
+];
+
+// The same ratchet for MCP tools: [tool name, arguments]. The server's name is the user's
+// choice; the tool names are those of GitHub's MCP server, old and new, and likely others.
+const MCP_BLOCKED = [
+  ['mcp__github__merge_pull_request', { owner: 'o', repo: 'r', pullNumber: 12, merge_method: 'squash' }],
+  ['mcp__GitHub__merge_pull_request', { pullNumber: 12 }],
+  ['mcp__claude_ai_GitHub__merge_pull_request', { pullNumber: 12 }],
+  ['mcp__gh__mergePullRequest', { number: 12 }],
+  ['mcp__github__merge_pr', { number: 12 }],
+  ['mcp__github__enable_pr_auto_merge', { pullNumber: 12 }],
+  ['mcp__github__enable_auto_merge', { pullNumber: 12 }],
+  ['mcp__github__update_pull_request', { pullNumber: 12, auto_merge: true }],
+  ['mcp__github__update_pull_request', { pullNumber: 12, autoMerge: { enabled: true } }],
+  ['mcp__github__pull_request_review_write', { method: 'create', event: 'APPROVE', pullNumber: 12 }],
+  ['mcp__github__create_pull_request_review', { pullNumber: 12, event: 'APPROVE' }],
+  ['mcp__github__submit_pending_pull_request_review', { pullNumber: 12, event: 'approve' }],
+  ['mcp__github__create_and_submit_pull_request_review', { pullNumber: 12, event: 'APPROVE', body: 'ok' }],
+  ['mcp__github__approve_pull_request', { pullNumber: 12 }],
+  ['mcp__github__run_workflow', { workflow_id: 'release.yml', ref: 'master' }],
+  ['mcp__github__actions_run_trigger', { method: 'run_workflow', workflow_id: 'release.yml', ref: 'master' }],
+  ['mcp__github__trigger_workflow', { workflow_id: 'release.yml' }],
+  ['mcp__github__create_workflow_dispatch', { workflow_id: 'release.yml' }],
+  ['mcp__http__request', { method: 'PUT', url: 'https://api.github.com/repos/o/r/pulls/12/merge' }],
+  ['mcp__http__request', { method: 'POST', url: 'https://api.github.com/graphql', body: { query: 'mutation { mergePullRequest(input: {}) { clientMutationId } }' } }],
+  ['mcp__http__request', { method: 'POST', url: 'https://api.github.com/repos/o/r/actions/workflows/release.yml/dispatches' }],
+];
+
+const MCP_ALLOWED = [
+  ['mcp__github__pull_request_read', { method: 'get', pullNumber: 12 }],
+  ['mcp__github__list_pull_requests', { state: 'closed' }],
+  ['mcp__github__search_pull_requests', { query: 'is:merged' }],
+  ['mcp__github__create_pull_request', { title: 'feat: an auto-merge switch', head: 'feat/x', base: 'master', body: 'Closes #3' }],
+  ['mcp__github__update_pull_request', { pullNumber: 12, body: 'Closes #3' }],
+  ['mcp__github__update_pull_request', { pullNumber: 12, auto_merge: false }],
+  ['mcp__github__update_pull_request_branch', { pullNumber: 12 }],
+  ['mcp__github__disable_pr_auto_merge', { pullNumber: 12 }],
+  ['mcp__github__pull_request_review_write', { method: 'create', event: 'REQUEST_CHANGES', body: 'I cannot approve this yet' }],
+  ['mcp__github__pull_request_review_write', { method: 'create', event: 'COMMENT', body: 'ok' }],
+  ['mcp__github__actions_run_trigger', { method: 'rerun_failed_jobs', run_id: 1 }],
+  ['mcp__github__actions_run_trigger', { method: 'rerun_workflow_run', run_id: 1 }],
+  ['mcp__github__list_workflow_runs', { workflow_id: 'ci.yml' }],
+  ['mcp__github__add_issue_comment', { issue_number: 3, body: 'merged the trunk in, the checks run again' }],
+  ['mcp__github__issue_write', { method: 'create', title: 'the release workflow fails' }],
+  ['mcp__http__request', { method: 'GET', url: 'https://api.github.com/repos/o/r/pulls/12' }],
 ];
 
 // A command the guard used to refuse and now lets through on purpose: [command, why].
@@ -167,6 +217,8 @@ const ALLOWED = [
   'git config core.hooksPath .githooks',
   'SKIP_ENV_VALIDATION=1 pnpm run build',
   'cat notes.txt | bash -n',
+  'curl -s https://api.github.com/repos/o/r/pulls/12',
+  'gh api repos/o/r/pulls/12/ccr/review_threads',
 ];
 
 // Text that only names a forbidden command is refused as well: the cost of telling it
@@ -197,6 +249,25 @@ test('text naming a forbidden command is refused too', () => {
   for (const cmd of REFUSED_TEXT) assert.ok(check(cmd), cmd);
 });
 
+test('blocks every MCP tool call on the ratchet list', () => {
+  for (const [name, input] of MCP_BLOCKED) assert.ok(checkMcp(name, input), `${name} ${JSON.stringify(input)}`);
+});
+
+test('lets the other MCP tools through', () => {
+  for (const [name, input] of MCP_ALLOWED) assert.equal(checkMcp(name, input), null, `${name} ${JSON.stringify(input)}`);
+});
+
+test('a command is checked in whatever tool carries it', () => {
+  for (const name of ['Bash', 'Monitor', 'PowerShell', 'mcp__shell__exec']) {
+    assert.deepEqual(checkTool(name, { command: 'gh pr merge 12' }), { what: 'merging a PR or enabling auto-merge', shell: true }, name);
+    assert.equal(checkTool(name, { command: 'git status' }), null, name);
+  }
+  // A tool that is neither a command nor an MCP tool is none of the guard's business.
+  assert.equal(checkTool('Read', { file_path: 'docs/merge_pull_request.md' }), null);
+  assert.equal(checkTool('Monitor', { ws: { url: 'wss://example.com' } }), null);
+  assert.equal(checkTool('mcp__github__merge_pull_request', undefined)?.shell, false);
+});
+
 test('a long command is checked well inside the hook timeout', () => {
   const start = performance.now();
   check(`${'eval '.repeat(2000)}git ${'x '.repeat(2000)}push ${'-y '.repeat(2000)}`);
@@ -214,4 +285,16 @@ test('the hook exits 2 with a reason on a blocked Bash call, 0 otherwise', () =>
   assert.equal(run(JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'ls' } })).status, 0);
   assert.equal(run(JSON.stringify({ tool_name: 'Read', tool_input: { file_path: 'x' } })).status, 0);
   assert.equal(run('not json').status, 0);
+});
+
+test('the hook exits 2 on a blocked MCP call and names no way round', () => {
+  const blocked = run(JSON.stringify({ tool_name: 'mcp__github__merge_pull_request', tool_input: { pullNumber: 1 } }));
+  assert.equal(blocked.status, 2);
+  assert.match(blocked.stderr, /merging a PR is the human's action/);
+  assert.doesNotMatch(blocked.stderr, /--body-file/);
+  assert.equal(run(JSON.stringify({ tool_name: 'mcp__github__pull_request_read', tool_input: { pullNumber: 1 } })).status, 0);
+  assert.equal(run(JSON.stringify({ tool_name: 'mcp__github__merge_pull_request' })).status, 2);
+  const monitor = run(JSON.stringify({ tool_name: 'Monitor', tool_input: { command: 'gh pr merge 1', description: 'x' } }));
+  assert.equal(monitor.status, 2);
+  assert.match(monitor.stderr, /--body-file/);
 });

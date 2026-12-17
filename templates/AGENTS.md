@@ -20,9 +20,9 @@ one area of the product live in `docs/rules/<topic>.md` ("Project rules").
   workflow, never push to or rewrite `{{DEFAULT_BRANCH}}` (commit and push freely on your
   own branch only), never force-push, never bypass the pre-push hook. A `PreToolUse` hook
   (`.agents/scripts/guard/`) refuses the merge, approve, auto-merge, workflow-run,
-  force-push and hook-bypass commands; a push to `{{DEFAULT_BRANCH}}` is stopped by the
-  pre-push hook and the branch ruleset. Never work around any of them. Green CI is not
-  permission to merge.
+  force-push and hook-bypass commands, in the shell and through an MCP tool; a push to
+  `{{DEFAULT_BRANCH}}` is stopped by the pre-push hook and the branch ruleset. Never work
+  around any of them. Green CI is not permission to merge.
 
 ## Your boundaries
 

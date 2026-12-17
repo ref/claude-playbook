@@ -1,10 +1,14 @@
 #!/usr/bin/env node
-// A PreToolUse hook (`.claude/settings.json`): refuses the Bash commands that AGENTS.md
-// leaves to the human, so the rule holds even when a session forgets it. Claude Code sends
-// the tool call as JSON on stdin; exit 2 blocks the call and shows stderr to the agent.
-// Anything it cannot parse is let through: a broken hook must not wedge every session.
-// A push to the trunk is not its job: a bare `git push` names no branch, so the text cannot
-// tell; the pre-push hook and the branch ruleset stop that push.
+// A PreToolUse hook (`.claude/settings.json`): refuses the tool calls that AGENTS.md leaves
+// to the human, so the rule holds even when a session forgets it. Claude Code sends the tool
+// call as JSON on stdin; exit 2 blocks the call and shows stderr to the agent. Anything it
+// cannot parse is let through: a broken hook must not wedge every session. A push to the
+// trunk is not its job: a bare `git push` names no branch, so the text cannot tell; the
+// pre-push hook and the branch ruleset stop that push.
+//
+// Two kinds of call are checked. A shell command, from Bash or any other tool that takes
+// one (Monitor, PowerShell, an MCP shell): by its text. An MCP tool, such as a GitHub
+// connector's: by its name and its arguments, because it merges with no command at all.
 //
 // The rules match the command's text, not a parse of it. Wherever a forbidden command
 // appears (a `bash -c` string, a here-string, a pipe into a shell, `node -e`, a heredoc), it
@@ -33,9 +37,17 @@ const PART_RULES = [
   [/\bgh\b.*\spr\s(.*\s)?merge\b/, 'merging a PR or enabling auto-merge'],
   // The flag may come right after `review`, before the number or with none.
   [/\bgh\b.*\spr\s(.*\s)?review\s(.*\s)?(--approve\b|-[a-zA-Z]*a[a-zA-Z]*\b)/, 'approving a PR'],
-  [/\bgh\b.*\sapi\s.*\bpulls\/\d+\/merge\b/, 'merging a PR'],
   [/\bgh\b.*\sworkflow\s(.*\s)?run\b/, 'starting a workflow by hand (a release is the human\'s click)'],
-  [/\bgh\b.*\sapi\s.*\/actions\/workflows\/[^/\s]+\/dispatches\b/, 'starting a workflow by hand (a release is the human\'s click)'],
+];
+
+// The API addresses of the same actions, whatever sends the request (`gh api`, `curl`, an
+// MCP tool that takes a URL). Claude Code's cloud sessions serve auto-merge at
+// `pulls/<n>/ccr/auto_merge`.
+const URL_RULES = [
+  [/\bpulls\/\d+\/merge\b/, 'merging a PR'],
+  [/\bpulls\/\d+\/(ccr\/)?auto[_-]?merge\b/, 'enabling auto-merge'],
+  [/\/actions\/workflows\/[^/\s]+\/dispatches\b/, 'starting a workflow by hand (a release is the human\'s click)'],
+  [/\b(mergePullRequest|enablePullRequestAutoMerge)\b/, 'merging a PR or enabling auto-merge'],
 ];
 
 // Rules matched against the whole command: a request body may come on later lines (a
@@ -44,7 +56,7 @@ const PART_RULES = [
 const WHOLE_RULES = [
   [/\b(SKIP_PUSH_GATE|ALLOW_DIRECT_PUSH)=/, 'a pre-push override (SKIP_PUSH_GATE, ALLOW_DIRECT_PUSH)'],
   [/\bGIT_CONFIG_(PARAMETERS|COUNT)=/, 'disarming the pre-push hook (git config from the environment)'],
-  [/\b(mergePullRequest|enablePullRequestAutoMerge)\b/, 'merging a PR or enabling auto-merge'],
+  ...URL_RULES,
   [/\bpulls\/\d+\/reviews\b[\s\S]*\bAPPROVE\b|\bAPPROVE\b[\s\S]*\bpulls\/\d+\/reviews\b/, 'approving a PR'],
 ];
 
@@ -62,22 +74,71 @@ export function check(command) {
   return null;
 }
 
+// An MCP tool is `mcp__<server>__<tool>`; the server's name is the user's choice, so the
+// rules read the tool's own name. Over-blocking is the safe side here too.
+const MCP_NAME_RULES = [
+  [/merge_?(pull_?request|pr)$|(pull_?request|pr)_?merge$/i, 'merging a PR'],
+  [/^(?!.*disable).*auto_?merge/i, 'enabling auto-merge'],
+  [/approve_?(pull_?request|pr|review)|(pull_?request|pr|review)_?approve$/i, 'approving a PR'],
+  [/^(run|trigger|dispatch|start)_?workflow$|workflow_?dispatch/i, 'starting a workflow by hand (a release is the human\'s click)'],
+];
+
+// Every [path, value] pair of the arguments, at any depth: `autoMerge.enabled`, `true`.
+function* pairs(value, path = '') {
+  if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) {
+      yield* pairs(v, Array.isArray(value) || !path ? path || k : `${path}.${k}`);
+    }
+  } else {
+    yield [path, value];
+  }
+}
+
+export function checkMcp(name, input) {
+  const tool = name.split('__').slice(2).join('__');
+  for (const [pattern, what] of MCP_NAME_RULES) if (pattern.test(tool)) return what;
+  for (const [path, value] of pairs(input)) {
+    if (/auto_?merge/i.test(path) && value && value !== 'false') return 'enabling auto-merge';
+    if (typeof value !== 'string') continue;
+    // A review tool takes the verdict as an argument; a tool with several actions takes
+    // the action as one (`method: run_workflow`).
+    if (/review/i.test(tool) && /^approved?$/i.test(value.trim())) return 'approving a PR';
+    if (/^(run|trigger|dispatch)_?workflow$/i.test(value.trim())) return 'starting a workflow by hand (a release is the human\'s click)';
+    for (const [pattern, what] of URL_RULES) if (pattern.test(value)) return what;
+  }
+  return null;
+}
+
+// What a tool call does that is the human's, or null. `shell` says the refusal came from a
+// command's text, which has a way round for text that only names the action.
+export function checkTool(name, input) {
+  if (typeof input?.command === 'string') {
+    const what = check(input.command);
+    if (what) return { what, shell: true };
+  }
+  if (name.startsWith('mcp__')) {
+    const what = checkMcp(name, input);
+    if (what) return { what, shell: false };
+  }
+  return null;
+}
+
 function main() {
-  let command;
+  let found;
   try {
     const input = JSON.parse(readFileSync(0, 'utf8'));
-    if (input.tool_name !== 'Bash') return;
-    command = String(input.tool_input?.command ?? '');
+    found = checkTool(String(input.tool_name ?? ''), input.tool_input);
   } catch {
     return;
   }
-  const what = check(command);
-  if (!what) return;
+  if (!found) return;
+  const blocked = `Blocked: ${found.what} is the human's action (AGENTS.md, its opening rules). Do not work around it: `;
   process.stderr.write(
-    `Blocked: ${what} is the human's action (AGENTS.md, its opening rules). Do not work around it: ` +
-      `tell the human, who can run it with \`!\` if they want it. If the command only names it in ` +
-      `text (a commit message, a PR body), write the text to a file and pass the file ` +
-      `(\`git commit -F\`, \`--body-file\`).\n`,
+    found.shell
+      ? `${blocked}tell the human, who can run it with \`!\` if they want it. If the command only names it in ` +
+          `text (a commit message, a PR body), write the text to a file and pass the file ` +
+          `(\`git commit -F\`, \`--body-file\`).\n`
+      : `${blocked}tell the human.\n`,
   );
   process.exit(2);
 }

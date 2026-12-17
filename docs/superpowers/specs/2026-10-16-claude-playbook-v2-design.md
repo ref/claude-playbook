@@ -523,3 +523,20 @@ written elsewhere, and a copy drifts from its original with every change. The te
   of repeating them.
 - **The protected paths are named in `AGENTS.md` "The gates are not part of the work" and
   listed in `protected.json`.** The RUNBOOK, the reviewer and the PR template point there.
+
+### Decision 2026-12-17: the guard reads every door, not only the shell
+
+The guard matched the text of Bash commands. A session with a GitHub connector merges or
+approves through an MCP tool with no command at all; the ruleset asks for zero approvals and
+the session runs under the human's login, so nothing else stopped it. The guard now:
+
+- **Runs before Bash, Monitor, PowerShell and every MCP tool** (the hook's matcher in
+  `.claude/settings.json`). A matcher with a `.` or a `*` is an unanchored regular expression
+  [read-in-source: Claude Code's hooks reference, 2026-12-17].
+- **Checks a command in whatever tool carries it**, and an MCP tool by its own name and its
+  arguments: merge, approve, auto-merge, a workflow started by hand. The server's name is the
+  user's choice and is not read.
+- **Matches the API addresses without `gh`**: a `curl` to `pulls/<n>/merge`, and
+  `pulls/<n>/ccr/auto_merge`, where a cloud session enables auto-merge. Both were let through.
+
+Not verified: that a project's `PreToolUse` hooks run in a cloud session at all [assumption].

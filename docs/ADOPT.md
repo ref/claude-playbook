@@ -25,10 +25,11 @@ you may write freely. Two standing cases:
 - An existing `.claude/settings.json` is MERGED, never replaced: the template owns only the
   `attribution` keys (`commit` and `pr` empty: no trailer in commits, no footer in PR
   bodies; `sessionUrl: false`: no claude.ai session link in commits and PR bodies), its
-  allow rules and one `PreToolUse` hook (`.agents/scripts/guard/guard.mjs`, which refuses
-  the commands `AGENTS.md` leaves to the human, except a push to the trunk: the pre-push
-  hook and the ruleset stop that one); the repository's own settings, permissions
-  and hooks beside them (its own `PreToolUse` hooks included) are untouched. The allow
+  allow rules and one `PreToolUse` hook (`.agents/scripts/guard/guard.mjs`, run before every
+  shell command and every MCP tool call; it refuses what `AGENTS.md` leaves to the human,
+  except a push to the trunk: the pre-push hook and the ruleset stop that one); the
+  repository's own settings, permissions and hooks beside them (its own `PreToolUse` hooks
+  included) are untouched. The allow
   rules keep a background worker from stalling on a permission prompt. One names
   one file, the PR wait that `ship` runs in the background
   (`node .agents/scripts/pr-wait/wait.mjs`); never a wildcard such as
