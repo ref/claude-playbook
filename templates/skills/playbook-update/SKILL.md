@@ -148,18 +148,13 @@ Read the live settings with `gh api` and compare them with what the playbook's
 SETUP page (`SETUP.md` in the clone's `docs` directory), section 3, requires now: `repos/{owner}/{repo}` (merge methods, delete
 branch on merge, auto-merge allowed), `repos/{owner}/{repo}/rulesets` and each ruleset's
 dump (`protect-default` active, the required checks exactly as SETUP lists them, "up to
-date" off), `repos/{owner}/{repo}/actions/variables` and the `master-red` label. A variable
-is left over only when the playbook itself once used it (`REVIEWER_LOGINS`); any other
-variable belongs to the project and is not mentioned. List each difference with the exact
-command that fixes it. A ruleset is changed whole: read it
+date" off) and the `master-red` label. List each difference with the exact command that
+fixes it. A ruleset is changed whole: read it
 (`gh api repos/{owner}/{repo}/rulesets/<id>`), change the one field in a scratch copy and
 send the whole copy back (`gh api -X PUT repos/{owner}/{repo}/rulesets/<id> --input <file>`):
 a `PUT` replaces the ruleset, so a body with only the changed part drops every other rule. Run a fix only on the human's yes to that command,
 one command per Bash call; never one the human did not see. A setting you cannot read (no
-admin rights) is named, not guessed. Outside GitHub's reach, say it in one line when the
-project used the automatic reviewer before (its lock predates its removal, or the removed
-`review-verdict` files were installed): the claude.ai reviewer routine and its cloud
-environment are deleted by hand.
+admin rights) is named, not guessed.
 
 ## 8. Land it
 

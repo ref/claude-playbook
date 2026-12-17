@@ -77,8 +77,6 @@ writes the spec, the sub-issues, the workers. What holds outside it:
 - Phases land on the trunk one by one; what users must not see yet lands hidden (not linked,
   or behind a flag), and the last phase reveals it. A schema change is its own additive,
   backward-compatible PR, merged before the phase that uses it.
-- A brainstorm that outgrows its session hands off as an issue comment whose first line is
-  `SUPERSEDING`; it outranks the issue body.
 - Every factual claim in a brief or spec carries its evidence class:
   `[verified-by-execution]` (earned by executing in the session that writes it),
   `[read-in-source]` or `[assumption]`. An unlabeled claim about platform behavior in a spec

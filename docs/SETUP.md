@@ -47,22 +47,18 @@ The order matters, because `pr-gates` triggers on `pull_request_target`: GitHub 
 workflow file, and the scripts it calls, from the DEFAULT branch. On the adoption PR itself they do not run at all (no red, no
 report), and until the adoption PR has merged they do not exist there. So:
 
-1. **Before merging the adoption PR**, if an active ruleset already requires earlier check
-   names (v1's `checks (type-check, lint, build, test)`, `gitleaks (secret scan)`,
-   `PR body & title hygiene`, or the five of the playbook before the short check:
-   `pr-hygiene`, `security`, `test-integrity`), edit it to require only `checks`. The old
-   names never report any more, so the PR could not be merged otherwise. Keep enforcement
-   Active; a temporary Repository-admin bypass is the alternative. A repository with no
-   ruleset yet skips this step.
+1. **Before merging the adoption PR**, if an active ruleset already requires checks under
+   other names, edit it to require only `checks`. A name that nothing reports any more
+   waits forever, so the PR could not be merged otherwise. Keep enforcement Active; a
+   temporary Repository-admin bypass is the alternative. A repository with no ruleset yet
+   skips this step.
 2. Merge the adoption PR (`checks` is the one that reports on it).
 3. Create the `master-red` label if the agent did not
    (`gh label create master-red --color B60205`).
 4. Open a throwaway PR with a code change, so that `pr-gates` reports: the required-checks
    picker offers only names it has already seen, and GitHub refuses to save the rule with
    an empty list. Close it unmerged.
-5. Edit (or create) the ruleset to require both: `checks`, `pr-gates`. A ruleset that still
-   requires `review-verdict` from an earlier playbook drops it now, or every PR waits on
-   "Expected" forever; delete the old `REVIEWER_LOGINS` variable too.
+5. Edit (or create) the ruleset to require both: `checks`, `pr-gates`.
 
 Where a setting has a `gh` form it is given; commands survive UI redesigns.
 

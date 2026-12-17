@@ -165,23 +165,6 @@ Also write:
   keep the `AGENTS.md` "Shared mutable state" rule that the suite runs one working copy at a
   time, and tell the human that the shared name is the known cost.
 
-## Remove v1
-
-If the repository carries the v1 playbook, list these paths as found, show each, and delete
-only what the human confirms, one by one:
-
-- `.cmux/`
-- `.agents/task-status*`, `.agents/dashboard*`, `.agents/ask*`
-- `.agents/auto-review.sh`, `.agents/guard-reviewer.sh`, `.agents/hooks.json`
-- `scripts/*-task.mts` and `scripts/*worktree*.mts` (and their tests), and
-  `scripts/task-utils.mts` with its test
-- the task-status hooks in `.claude/settings.json` (remove only those entries; Rule 0 for
-  the rest of the file)
-- the `dashboard` skill (`.agents/skills/dashboard/` and its `.claude/skills/dashboard`
-  symlink)
-
-Anything else v1 installed that the table above replaces is overwritten only under Rule 0.
-
 ## Arm the hook, offer the settings
 
 - `core.hooksPath` unset and no live hooks in `.git/hooks` →
@@ -209,10 +192,9 @@ Anything else v1 installed that the table above replaces is overwritten only und
   entry, a transitive included, is younger than the cutoff. The remedies are waiting or an
   exclude entry with a reason; never `trustLockfile: true`.
 
-Then point the human at `docs/SETUP.md` §3–§4: the ruleset (its order matters: where an
-active ruleset still requires v1's check names it must be edited BEFORE the adoption PR can
-merge, and both checks are required only after a throwaway PR has made them report), then
-the machine.
+Then point the human at `docs/SETUP.md` §3–§4: the ruleset (its order matters: an active
+ruleset that requires other checks must be edited BEFORE the adoption PR can merge, and both
+checks are required only after a throwaway PR has made them report), then the machine.
 Say the order in one sentence; do not restate the rest.
 
 ## Verify the installation (re-run any time as a health check)
