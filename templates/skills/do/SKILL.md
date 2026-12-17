@@ -45,67 +45,36 @@ workflow is installed by following the playbook's ADOPT document.
 
 ## 2. Read the issue, body and comments
 
-The comments are part of the spec: amendments, scope cuts and reversals land there, and a
-later comment supersedes the body. Implement the resolved shape, not the first draft.
+A later comment supersedes the body: implement the resolved shape. If the issue carries
+`Refs #<umbrella>`, read the umbrella too: its checklist and its links to the spec and the
+plan.
 
-The trunk, which every branch is cut from and every PR targets, is the one `AGENTS.md`
-names.
+## 3. What does this issue need next?
 
-If the issue carries `Refs #<umbrella>`, read the umbrella too: its checklist and its links
-to the spec and the plan.
+Tell the human first, in a few plain sentences they can veto at a glance: what changes for
+a user of the product, each decision you are executing with its source (their own words, a
+rule, the spec), and what you are NOT doing. Then one of three:
 
-## 3. Stage gate: what does this issue need next?
+1. **Small and already decided** → do it yourself, in this session: branch from the trunk,
+   the smallest change that satisfies the issue, the gate, then `ship`. No worker, no plan,
+   no spec. The refuter still applies (step 6).
+2. **Small, but resting on a decision only the human can make** (`AGENTS.md` "Questions to
+   the human"; an `Open:` line in the issue is one) → ask them first: one question at a
+   time, each with the options, what each costs in plain words ("one CSS line", "a new
+   component with tests") and your pick, the smallest that satisfies the issue. Write the
+   answer as a comment on the issue before you start: "decided: …", and who decided each
+   point, the human or you (`gh issue comment <issue> --body-file <file>`). Then do it
+   yourself as in 1.
+3. **More than one PR, a schema change or a new subsystem** → step 4. If the issue links a
+   committed spec, read it and its plan and go to step 5 for the next unfinished phase; in a
+   chat that did not start this umbrella's workers, step 7 comes first. Workers exist only
+   for this case.
 
-Decide what the issue needs on two axes, size and uncertainty.
+On a UI or design question, before any mockup or list of approaches, ask one thing: "Do you
+want options and a mockup first, or should I just do it and you look at the result?"
 
-- **Size.** Substantial when it takes more than one PR, introduces a subsystem, changes a
-  schema or makes an architectural choice. When unsure, it is substantial.
-- **Uncertainty.** Is there a decision the human has not made, of the kind `AGENTS.md`
-  "Questions to the human" sends to them: what a user will notice and nothing settles,
-  money, data, the irreversible? A one-PR change can rest entirely on an unmade decision,
-  and implementing it is guessing with a keyboard. A technical choice is not one: make it
-  and list it.
-
-Open with a kickoff brief the human can veto at a glance, written for the product's owner:
-the verdict with its reason; what changes for a user of the product (one or two sentences,
-no file names); every product-visible decision you are executing, each with its source: the
-human's own words, a rule or the spec (one with no source is an unmade one); what you are
-NOT doing. When every decision has a source, print it and continue.
-
-Three outcomes:
-
-1. **Small and settled** → do it yourself, in this session: branch from the trunk, test-first
-   where it applies, the gate, then `ship`. No worker, no recon subagent, no plan, no spec.
-   Make the smallest change that satisfies the issue. The refuter still applies (step 6).
-2. **Small but unsettled** → ask first, in this session, questions one at a time with the
-   app's question dialog, each with the options and what they cost and your pick ("Options
-   and their cost" below). When the shape is agreed, write it as a comment on the issue
-   ("decided: …", `gh issue comment <issue> --body-file <file>`) and do it yourself as in 1.
-3. **Substantial** → step 4: spec and plan first. If the issue links a committed spec, read
-   it and its plan and go to step 5 for the next unfinished phase instead; in a chat that did
-   not start this umbrella's workers, step 7 comes first. Workers exist only for this case, a
-   plan with phases.
-
-Reconnaissance: on small work you read the code yourself. On substantial work you may spawn
-at most one recon subagent to map the code, on a cheap model you name explicitly (Haiku or
-Sonnet, per `.agents/routing.md`), never inherited.
-
-### Options and mockups: ask first
-
-Before you draw a mockup or offer approaches on a UI or design question, ask exactly one
-question, with the app's question dialog: "Do you want options and a mockup first, or
-should I just do it and you look at the result?"
-
-- **Just do it**: implement the smallest reasonable version and let the human react. No
-  options, no mockup.
-- **Options first**: only now do you draw a mockup or list approaches.
-
-### Options and their cost
-
-Every option you offer, in a question or a mockup, carries its size in plain words ("one
-CSS line", "a new component with tests and a portal"). Your recommendation is the smallest
-option that satisfies the issue. When the human picks an option several times larger than
-the smallest, say so before you start.
+On substantial work you may spawn at most one recon subagent to map the code, on a cheap
+model you name explicitly (`.agents/routing.md`).
 
 ## 4. Spec and plan
 
@@ -139,10 +108,10 @@ before any approach or mockup, and every approach carries its cost.
 
 Then stop and write the human brief in the chat: at most 150 words, plain words, what
 changes for the user of the product and what the human will be asked to test. A mockup in
-the artifact pane only when the human chose options and a mockup first ("Options and
-mockups: ask first"). The human reads the brief, never the spec. End it with what comes
-next: the spec PR's review (`/review <pr>` in a fresh session), then its merge, after which
-any word from them is enough for you to go on.
+the artifact pane only when the human chose options and a mockup first (step 3). The human
+reads the brief, never the spec. End it with what comes next: the spec PR's review
+(`/review <pr>` in a fresh session), then its merge, after which any word from them is
+enough for you to go on.
 
 Wait for that. No worker starts while the spec PR is open, whatever the human says: a
 worker cuts its branch from the trunk and reads the spec and the plan there, so before the

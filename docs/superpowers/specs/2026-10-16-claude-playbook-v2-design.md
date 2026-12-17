@@ -587,3 +587,29 @@ harness asks for those lines in every session.
 
 Not done: the commit messages of a PR are not checked in CI. A worker that pushed a signed
 commit could only fix it by rewriting the branch.
+
+### Decision 2026-12-17: the manager's choice of route is said shorter; the rest of `do` stays
+
+Twenty-four manager runs replayed eight closed issues of two adopted projects: the first
+minutes of `/do <n>`, up to the first question, the spec or the first step, with no GitHub
+and no human present [verified-by-execution: Sonnet managers in isolated copies, a blind
+Opus judge per pair, the route the real session took as the reference]. Three texts of the
+manager's rules were compared: the full one (about 3 150 words), a cut one (about 270) and
+a middle one (the full `do` with steps 2 to 4 rewritten, 1 063 words down to 634).
+
+- **The cut one lost**: the judge chose the full run in 6 pairs of 8. It wrote the decision
+  on the issue in 2 runs of 8 (6 of 8 full) and told the human half as much. It chose the
+  route the real session took in 8 of 8 (5 of 8 full).
+- **The middle one against the full one**: chosen in 4 pairs, the full one in 3, one tie.
+  On the six small issues 4 to 1 with one tie; on both issues that needed a spec and a plan
+  the full one won: the middle run asked the human one question of three and wrote to
+  them in code names, or recorded the human's answer as the agent's own decision.
+- **So steps 2 and 3 take the middle text and step 4 keeps the full one.** Step 3 loses the
+  two axes, the kickoff brief as a named thing and the two subsections on options; it keeps
+  the three routes, the question about options and a mockup, the cost of each option and
+  the comment on the issue, which now also says who decided each point. `do` goes from
+  2 594 words to 2 329.
+
+Not measured: steps 5 to 7 (workers, the watch, a restart), the refuter and the rules for
+data that disagrees with a rule. They stay as they are. The managers read little code (0 to
+2 files a run), eight issues are few, and half the verdicts were given with low confidence.
