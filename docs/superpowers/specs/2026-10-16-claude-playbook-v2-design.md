@@ -502,3 +502,9 @@ issue 3 of this repository. The texts now say:
   be wrong: a Sonnet worker under the new rules found 1, a fresh Fable found the other 7
   [verified-by-execution, one run; the list of known errors came from an earlier session of the
   same model]. It runs once per report and on nothing else.
+- **Code that computes figures is a risky path where an error is expensive**, and its reviewer
+  recomputes the figures from the source data. Raised by a review on a model of another
+  vendor: the worker writes the code and its tests, so a misread rule passes every check, and
+  the refuter reads explanations, not code. Ordinary code PRs still get no reviewer.
+- **`playbook-update` takes one yes for all kept-identical files nobody changed in the
+  project**; a file changed there is still asked about alone.

@@ -1,5 +1,5 @@
 // PR shape: a conventional title (it becomes the squash-commit title), exactly one kind of
-// issue link, the six template headings, and filled sections. Dependabot PRs are checked
+// issue link, the template's headings, and filled sections. Dependabot PRs are checked
 // for the title only.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -7,13 +7,14 @@ import { pathToFileURL } from 'node:url';
 const TITLE_RE = /^(feat|fix|chore|docs|refactor|perf|test|ci|build|revert)(\([a-z0-9._/-]+\))?!?: \S.*$/;
 const HEADINGS = [
   'What changed',
+  'Decided without asking',
   'How to test by hand',
   'Evidence',
   'Tests changed',
   'Docs',
   'Risk nearby',
 ];
-const MUST_BE_FILLED = ['How to test by hand', 'Evidence', 'Tests changed', 'Docs'];
+const MUST_BE_FILLED = ['Decided without asking', 'How to test by hand', 'Evidence', 'Tests changed', 'Docs'];
 const CLOSES_RE = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?) +#\d+/i;
 const REFS_RE = /\brefs? +#\d+/i;
 const NO_ISSUE_RE = /^\s*no[ -]issue\s*\.?\s*$/im;

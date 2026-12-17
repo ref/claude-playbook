@@ -240,12 +240,11 @@ test('waitFor reports moved when the PR head stays on another sha', async () => 
   assert.equal(h.sleeps.length, 6);
 });
 
-test('waitFor stops on a closed or merged PR', async () => {
-  for (const merged of [false, true]) {
+test('waitFor stops on a closed or merged PR and tells them apart', async () => {
+  for (const [merged, outcome] of [[false, 'closed'], [true, 'merged']]) {
     const h = harness([{ pull: { state: 'closed', merged, headSha: SHA } }]);
     const r = await waitFor({ pr: 7, sha: SHA, ...h, ...OPTS });
-    assert.equal(r.outcome, 'closed');
-    assert.equal(r.merged, merged);
+    assert.equal(r.outcome, outcome);
   }
 });
 

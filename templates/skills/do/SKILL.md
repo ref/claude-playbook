@@ -31,10 +31,11 @@ The human is pulled in at four points: your planning questions, the spec PR's re
 merge, the hand test, the merge. In between, only a question that `AGENTS.md` "Questions to
 the human" sends to them.
 
-**A chat lives for one task or one phase.** The project's memory is on GitHub, not here.
-When a piece is merged and cleaned up, no worker is running and everything decided is on the
-issue or the PR, say so: "all is recorded in #<n>, you can open a new chat". Never suggest it while a
-worker runs: workers belong to this chat.
+**A chat lives for one task or one umbrella.** The project's memory is on GitHub, not here.
+When the task or the umbrella is done and cleaned up and everything decided is on the issue or
+the PR, say so: "all is recorded in #<n>, you can open a new chat". Between phases you go on in
+this chat; after about three phases in it, offer the new chat before you start the next
+worker. Never suggest it while a worker runs: workers belong to this chat.
 
 ## 1. Read the rules
 
@@ -162,10 +163,12 @@ merge it builds from files that do not exist yet. Check before step 5:
 Only substantial work reaches this step: a plan with phases.
 
 First bring the main checkout (the first path of `git worktree list`) up to date: `git pull
---ff-only` there, when it is on the trunk and clean. When it is clean on your own spec branch,
-already merged, `git switch <trunk>` first. Path-scoped rules reach a worker from it.
+--ff-only` there, when it is on the trunk and clean. When it is clean on a branch whose PR is
+merged, `git switch <trunk>` first. Path-scoped rules reach a worker from it.
 
-Never start a second worker on a phase that already has one, in this chat or in another.
+Never start a second worker on a phase that already has one, in this chat or in another, nor
+any worker on a phase whose sub-issue is closed or whose PR is merged: the checklist is ticked
+a little after the merge, so an unticked line alone proves nothing.
 
 For each phase that can start, start one `worker` agent (the Agent tool, `subagent_type:
 worker`) with the filled `.agents/worker-brief.md` as its prompt. Its own working copy,
@@ -188,29 +191,35 @@ a worker finishes; never wait in a loop.
   Never ask the human whether something is merged.
 - **A report** is the worker's final message. A worker that stopped with background work
   still running is waiting for its PR's checks: that is not a report yet.
-- **A worker that failed** (the computer slept, a usage limit, an API error) keeps its folder.
-  Continue it with SendMessage; after a limit, once the limit resets. While workers run, ask
-  the human in plain text, never with a question dialog: an open dialog holds back the news
-  that a worker failed.
-- **A question or a fix** goes to the same worker with SendMessage: it keeps its folder and
-  its memory. Answer from `AGENTS.md`, the spec and the plan; what those leave open follows
-  "Questions to the human" in `AGENTS.md`. One exception: a worker that changed nothing has
-  lost its folder (`git worktree list` no longer shows it). Never continue that one, it
-  would work in the main checkout: start a new worker with the answer on its **Continue**
-  line, and no branch there.
+- **Before you continue any worker** with SendMessage, check that `git worktree list` still
+  shows its folder. A worker that changed nothing loses it, and continued it would work in
+  the main checkout: never continue that one, start a new worker instead, with the answer (if
+  there is one) on its **Continue** line and no branch there.
+- **A worker that failed** (the computer slept, a usage limit, an API error) is continued the
+  same way; after a limit, once the limit resets. While workers run, ask the human in plain
+  text, never with a question dialog: an open dialog holds back the news that a worker failed.
+- **A question or a fix** goes to the same worker: it has its folder and its memory. Answer
+  from `AGENTS.md`, the spec and the plan; what those leave open follows "Questions to the
+  human" in `AGENTS.md`.
 - **A red the worker gave up on** (three fix rounds, `AGENTS.md`) goes to the human first.
 - **A report, a worker's or your own, that compares data with its source and explains the
   differences**, where `AGENTS.md` says an error is expensive: start the `refuter` agent
   first, with the bare claims, numbered, and where the data and the code are (the worker's
-  folder, when the code is not merged); never your reasoning or the worker's. What it marks
-  as changing the decision goes to the human as questions, the rest as a list. The worker's
-  own "confirmed" is not enough.
+  folder, when the code is not merged); never your reasoning or the worker's. Tell the human
+  in one line that the explanations are being checked, and end your turn; its report wakes
+  you. Until then neither the explanations nor the PR that rests on them is ready. Then:
+  **our bug** goes back to the worker as a fix (in your own work you fix it), and the claim
+  is corrected in the PR; **changes the decision** goes to the human as a question, and so
+  does a surviving claim that leaves the human something to decide ("Questions to the human");
+  the rest goes to them as a list. The worker's own "confirmed" is not enough.
 - **A PR is ready**: tell the human `PR #<n> ready, folder <the worker's folder>, test: <the
   first step of its "How to test by hand">`, plus what it lists under "Decided without
-  asking". You never approve or merge.
+  asking". Where `AGENTS.md` "Getting to the trunk" wants a reviewer before the merge, the
+  line says `PR #<n> needs /review <n> in a fresh session before the merge` instead of
+  `ready`. You never approve or merge.
 - **A PR is merged**: remove the worker's folder and branches, each command its own call,
-  then start the phases that waited for it. The `unlock` only where `git worktree list`
-  marks the folder `locked`.
+  then start the phases that waited for it, from the top of step 5. The `unlock` only where
+  `git worktree list` marks the folder `locked`.
 
       git worktree unlock .claude/worktrees/agent-<id>
       git worktree remove .claude/worktrees/agent-<id>
@@ -225,11 +234,13 @@ a worker finishes; never wait in a loop.
 Workers stop when this session closes, and their folders and commits stay.
 
 - **The same session reopened**: your workers come back with it. Send each one that had not
-  reported "go on from where you stopped" with SendMessage.
-- **A new session**: read the umbrella's checklist, the plan, the open PRs and `git worktree
-  list`. A folder under `.claude/worktrees/` for a phase you are about to start may
-  belong to a worker of another chat, which you cannot see: ask the human whether that chat
-  is still open, and prefer reopening it. Only when it is gone:
+  reported and still has its folder (step 6) "go on from where you stopped" with SendMessage.
+- **A new session**: read the umbrella's checklist, the plan, the state of every unticked
+  sub-issue, the open and the merged PRs (`gh pr list --state all --limit 50 --json
+  number,state,headRefName,body`) and `git worktree list`. A folder under
+  `.claude/worktrees/` for a phase you are about to start may belong to a worker of another
+  chat, which you cannot see: ask the human whether that chat is still open, and prefer
+  reopening it. Only when it is gone:
   - uncommitted changes in an old folder go to the human first;
   - a merged phase whose folder remains is cleaned up as in step 6;
   - a phase with a branch, with or without a PR, gets a worker only when there is something

@@ -66,11 +66,15 @@ guard whose helper returns the wrong default. Run the evidence and report what y
    `git checkout --`, which may stop on a permission prompt). Break it three different ways where the diff touches error
    handling, ordering or concurrency. Before posting, `git status` must be as clean as
    when you started.
-4. Scale the effort to the blast radius. A docs-only or pure-deletion PR needs no probes;
+4. Where `AGENTS.md` says an error is expensive and the diff loads, converts or computes
+   figures people act on: recompute them from the source data with a script of your own,
+   never with the PR's code, queries or fixtures, over all records you can reach. A figure
+   that differs is a blocker; no access to the data goes under `## Not executed`.
+5. Scale the effort to the blast radius. A docs-only or pure-deletion PR needs no probes;
    say so and move on. A spec or plan PR is the exception: re-run the probes behind each
    claim marked verified, spot-check the claims the implementation will lean on, and treat
    an unlabeled claim about platform behavior as a blocker.
-5. Long commands (a full suite): run them in the background (the Bash tool's
+6. Long commands (a full suite): run them in the background (the Bash tool's
    `run_in_background`); you are woken when they end.
 
 ## What to check, in priority order
@@ -218,8 +222,9 @@ did not get. The human is in this session: the report goes to them, not to GitHu
 3. **Execute.** Install with a frozen lockfile and run the gate on the trunk head (the same
    rules as "Verify by executing"). For each risky PR: read its
    diff (`git show <sha>`), run the checklist above (test integrity, two-sided tests,
-   hazards, project rules), and at least one mutation per changed behavior, three where it
-   touches error handling, ordering or concurrency. For the others: read the diff for the
+   hazards, project rules), recompute the figures where item 4 of "Verify by executing" asks
+   for it, and run at least one mutation per changed behavior, three where it touches error
+   handling, ordering or concurrency. For the others: read the diff for the
    hazards of item 7 only. Scratch files in `tmp/` of your worktree.
 4. **Across PRs.** What two PRs break together: a migration and the code that reads it, a
    rename one PR made and another still uses, a destructive migration the previous release's

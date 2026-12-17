@@ -1,7 +1,8 @@
 // Waits on one pull request head and reports the first decisive outcome: `red` as soon as
-// any check or status fails, `green` once every required check passed, `timeout` when the
-// wait outlives its limit. The `ship` skill runs it in the background after every push and
-// acts on the one JSON line it prints.
+// any check or status fails, `green` once every required check passed, `merged` when the PR
+// was merged meanwhile (auto-merge, or the human), `timeout` when the wait outlives its
+// limit. The `ship` skill runs it in the background after every push and acts on the one
+// JSON line it prints.
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
@@ -63,7 +64,7 @@ export async function waitFor({ pr, sha, since, api, sleep, now, intervalMs, tim
     try {
       const pull = await api.pull(pr);
       errors = 0;
-      if (pull.state !== 'open') return { outcome: 'closed', merged: Boolean(pull.merged), pr, sha: pull.headSha };
+      if (pull.state !== 'open') return { outcome: pull.merged ? 'merged' : 'closed', pr, sha: pull.headSha };
       if (sha && pull.headSha !== sha) {
         mismatchSince ??= now();
         if (now() - mismatchSince >= movedGraceMs) return { outcome: 'moved', pr, sha: pull.headSha, expected: sha };
@@ -147,7 +148,7 @@ async function main(argv) {
     log: (line) => console.error(`pr-wait: ${line}`),
   });
   console.log(JSON.stringify(result));
-  return result.outcome === 'green' ? 0 : result.outcome === 'red' ? 1 : 2;
+  return ['green', 'merged'].includes(result.outcome) ? 0 : result.outcome === 'red' ? 1 : 2;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

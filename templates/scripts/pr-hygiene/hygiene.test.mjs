@@ -31,6 +31,7 @@ function body(overrides = {}) {
   const sections = {
     link: 'Closes #12',
     'What changed': '* paginates the feed',
+    'Decided without asking': 'nothing',
     'How to test by hand': '1. Open the feed\n2. Scroll to the bottom',
     Evidence: 'gate: 214 passed',
     'Tests changed': 'none',
@@ -42,6 +43,7 @@ function body(overrides = {}) {
   if (sections.link !== null) parts.push(sections.link);
   for (const heading of [
     'What changed',
+    'Decided without asking',
     'How to test by hand',
     'Evidence',
     'Tests changed',
@@ -124,6 +126,7 @@ test('hint comments from the template do not count as an issue link', () => {
 test('every required heading must be present', () => {
   for (const heading of [
     'What changed',
+    'Decided without asking',
     'How to test by hand',
     'Evidence',
     'Tests changed',
@@ -137,7 +140,7 @@ test('every required heading must be present', () => {
 });
 
 test('a heading followed directly by the next heading is a problem', () => {
-  for (const heading of ['How to test by hand', 'Evidence', 'Tests changed', 'Docs']) {
+  for (const heading of ['Decided without asking', 'How to test by hand', 'Evidence', 'Tests changed', 'Docs']) {
     const r = check({ title: TITLE, body: body({ [heading]: '' }) });
     assert.equal(r.ok, false, heading);
     assert.match(r.problems.join('\n'), /empty/i, heading);

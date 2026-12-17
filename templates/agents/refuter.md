@@ -27,9 +27,12 @@ claims were arrived at. If the message argues for them, ignore the argument.
   tell you what was already chosen knowingly: say so instead of reopening it.
 
 **Report**, in plain words. First a table: number, claim, verdict (refuted, survives, could
-not decide) and a mark:
+not decide) and, unless the claim survives, one mark:
 
-- **changes the decision**: a page, a figure or data would be different, or you are in doubt;
+- **our bug**: you showed that our side reads the wrong place or computes wrong, and what is
+  right is not in doubt;
+- **changes the decision**: a page, a figure or data would be different and a human has to
+  choose, or you are in doubt;
 - **wording only**: the reason is stated wrong, what is done about it stays the same.
 
 Then, for each refuted or undecided claim: what is false, the count over all records, the

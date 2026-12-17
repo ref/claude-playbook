@@ -125,7 +125,7 @@ matches its allow rule and never stalls on a permission prompt:
 
     node .agents/scripts/pr-wait/wait.mjs --pr <n> --sha <pushed sha>
 
-**A spec or plan PR** (every changed file under `docs/specs/` or `docs/plans/`), **a
+**A spec or plan PR** (any changed file under `docs/specs/` or `docs/plans/`), **a
 gates PR** (one with a `## Gates changed` section) and, in a project without
 `.github/workflows/release.yml`, **a risky PR** (`AGENTS.md` "Risky paths") are the kinds
 a reviewer reads before the merge. Nothing starts that reviewer automatically: on `green`,
@@ -176,6 +176,7 @@ You are woken when it ends. Its last line is one JSON object; act on `outcome`:
   Then gate (step 3), commit, push (a PR edit alone needs none of the three), and start
   the wait again. Count the rounds, a PR edit included: after the third fix, a further
   `red` is not fixed; call the human with what is still red.
+- **`merged`**: the human merged it, or auto-merge did. Report `PR #<n> merged`.
 - **`green`**: call the human. Report `PR #<n> merged` when the human enabled auto-merge and
   the PR is merged (`gh api repos/{owner}/{repo}/pulls/<n> --jq .merged` prints `true`), else
   `PR #<n> ready to merge`; on a PR a reviewer reads (above), `PR #<n> green, needs your
@@ -184,7 +185,8 @@ You are woken when it ends. Its last line is one JSON object; act on `outcome`:
   report never says "deployed". You never merge, never approve, never enable
   auto-merge: that is the human's optional click.
 - **`timeout`**, **`moved`**, **`closed`**, **`error`**: call the human with the JSON line.
-  `timeout` means nothing decided in 30 minutes; `pending` names what never came.
+  `closed` means closed without a merge, `timeout` means nothing decided in 30 minutes;
+  `pending` names what never came.
 
 **Calling the human**: one line in your session (the PR number, the outcome, what they
 need to do).

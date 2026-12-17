@@ -9,7 +9,8 @@ touches protected paths (workflows, `.githooks`, `.agents`, `.claude`, `AGENTS.m
 the PR with particular care.
 
 **Rule 0 of the playbook's ADOPT document holds here too**: never overwrite a file without
-showing its exact diff and getting a yes, one file at a time.
+showing its exact diff and getting a yes, one file at a time. One exception, below: files
+nobody changed in this project take a single yes together.
 
 ## 1. Read the lock
 
@@ -51,15 +52,18 @@ commit is not in the history, say so: every project-owned file then gets the ful
 comparison of step 5.
 
 When the delta touches the ADOPT document (`ADOPT.md` in the clone's `docs` directory),
-read what changed there (`git -C <tmpdir> diff <lock commit> HEAD -- <tmpdir>/docs/ADOPT.md`): a new install step or a new
-check under "Verify the installation" was never run in this project. Name each, and run it
-on the human's yes, the way ADOPT says.
+read what changed there (`git -C <tmpdir>/docs diff <lock commit> HEAD -- ADOPT.md`): a new
+install step or a new check under "Verify the installation" was never run in this project.
+Name each, and run it on the human's yes, the way ADOPT says.
 
 ## 5. Compare and sync
 
 **Work in flight keeps the rules it started with.** Before the first write, look for it
 (`git worktree list`, the open PRs): folders of workers under `.claude/worktrees/` mean a
-manager may be in the middle of a phase. Name them and ask the human whether to wait.
+manager may be in the middle of a phase. Name them and ask the human whether to wait. When
+the delta adds a section the PR body must have (`.agents/scripts/pr-hygiene/`), an open PR
+without it turns red at its next `pr-gates` run: say which PRs, and that adding the section
+to the body is enough.
 
 The mapping from template to installed path is the install table in the playbook's ADOPT
 document (`ADOPT.md` in the clone's `docs` directory; read it there); the only value rendered
@@ -105,12 +109,19 @@ compare it with the installed file. Two classes:
   never reached the project.
   **A section with a value per project** (the two lines of `AGENTS.md` "Questions to the
   human") arrives with the template's defaults: when it is new here, ask the human for each
-  value, as ADOPT describes them, and write the answers.
+  value, as ADOPT describes them, and write the answers. Where "An error is expensive" is `yes`,
+  set now or earlier, and "Risky paths" names no code that computes figures, ask ADOPT's
+  question about those paths too.
 - **Kept identical to the playbook**: everything else adoption installed: the skills, the
   script modules with their tests, the other workflows, the PR template, the pre-push
   hook, the worker brief and routing files, `.claude/agents/worker.md` and
   `.claude/agents/refuter.md`. Compare byte for byte; a difference is drift to
-  sync. Show the diff, write on the human's yes.
+  sync. Sort the files that differ by comparing the installed one with the template at the
+  lock commit. **The same** (nobody changed it here), and new upstream files whose path is
+  still free in this project: show one list, a line per file saying what changed and why,
+  offer the full diff, and write them all on one yes. **Different** (somebody changed it
+  here), or a file that exists here with no template at the lock: show that file's diff and
+  ask for it alone.
 
 **An action pin that is newer in the project is not drift**, in either class. Dependabot
 bumps the `uses:` lines of the installed workflows on its own schedule (the commit sha and
@@ -119,9 +130,9 @@ only difference on a `uses:` line is a higher version in the project, keep the i
 line, do not offer the template's, and name the action and both versions in the report. A
 pin that is older in the project is synced like any other difference.
 
-Also report: template files that are new upstream and not installed (offer to install),
-and installed files whose template was removed upstream (offer to delete). A removed
-file is shown and confirmed, never deleted silently. A skill comes with its symlink:
+Also report: template files that are new upstream and not installed (kept-identical ones are
+in the list above, offer the others here), and installed files whose template was removed
+upstream (offer to delete). A removed file is shown and confirmed, never deleted silently. A skill comes with its symlink:
 installing one also creates `.claude/skills/<name>` → `../../.agents/skills/<name>`
 (Claude Code finds skills only there), and deleting one deletes its symlink.
 

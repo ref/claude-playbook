@@ -57,9 +57,11 @@ refuter.
 - **The refuter** (`.claude/agents/refuter.md`, the strongest model) runs only where an error
   is expensive AND a report compares data with its source and gives reasons for the
   differences or gaps: once per report, all its claims together, before the human sees
-  them. What it marks as changing the decision becomes a question; the rest is listed in the
-  report, never dropped. Code, design, tests, taste and a bug whose fix a failing test
-  proves never start it; anywhere else only the human does.
+  them. A bug it proves on our side is fixed, not asked about; what it marks as
+  changing the decision becomes a question, like any confirmed difference that leaves the
+  human something to decide; the rest is listed in the report, never dropped. Code,
+  design, tests, taste and a bug whose fix a failing test proves never start it; anywhere
+  else only the human does.
 - **The human reads the code** → small PRs, and under `## What changed` one line per file:
   what and why. **Does not** → no file-by-file notes; say what changed for a user, what was
   checked and how, what could go wrong.
@@ -127,6 +129,10 @@ first. Without one, a merge may reach users at once: a risky PR needs a reviewer
 before its merge, like a spec PR. A PR that changes the database or deletes data also asks
 the human for a backup of the database by hand before it reaches users.
 
+Where an error is expensive ("Questions to the human"), the code that loads, converts or
+computes the figures people act on is a risky path too: its author's own tests repeat the
+author's own misunderstanding.
+
 - _(add the project's own: the migrations directory, auth, payments, scheduled jobs, data
   deletion scripts)_
 
@@ -187,7 +193,8 @@ procedure.
 - **At most three fix rounds per PR**; red after the third → call the human. A red that is
   not about the diff, or a question only the human can answer → call the human.
 - `green` → tell the human the PR is ready (on a PR that needs a reviewer: that it needs
-  their review). Anything else (`timeout`, `moved`, `closed`, `error`) → call the human.
+  their review). `merged` → say so. Anything else (`timeout`, `moved`, `closed`, `error`) →
+  call the human.
 
 ## Tests are the safety net — never game them
 

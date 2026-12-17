@@ -123,7 +123,9 @@ Also write:
   users get them. The summary script already finds a migration and code that deletes data
   in the diff; the list adds the areas a diff cannot reveal. Look for the project's own:
   auth, payments or billing, scheduled jobs and the code they call (where the logic lives,
-  not only the entry point), mail to real users. Propose the globs you found, write the
+  not only the entry point), mail to real users, and, where an error is expensive (next
+  item, so ask that one first), the code that loads, converts or computes the figures people
+  act on. Propose the globs you found, write the
   ones the human confirms in place of the section's placeholder line as code spans on
   bullet lines (the script reads those), and say that a project without `release.yml` has
   each such PR reviewed before its merge. Nothing found or confirmed → keep the placeholder
@@ -132,7 +134,9 @@ Also write:
   human reads the code" and "An error is expensive", both `no` in the template. Ask the human
   for both, one question each, and write the answers. Expensive means that people act on what
   the product shows (money, stock, a company's records); it costs one strongest-model run per
-  report that explains differences in data, and nothing on other work.
+  report that explains differences in data, and a `/review` that recomputes the figures for
+  each PR that changes how they are computed (before the release, or before the merge where
+  there is no `release.yml`).
 - **Worktrees and scratch out of the gate**: workers live in `.claude/worktrees/<name>`,
   inside the repository, with unfinished code, and the reviewer writes its probe tests to
   `tmp/` inside its worktree. A gate tool that walks into either fails a run on work that

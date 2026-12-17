@@ -30,8 +30,9 @@ spec reviewed and merge it, you hand-test, you approve and merge.
   start, watch or close them; their permission prompts appear in the manager's chat. They
   belong to that chat: close it and they stop, reopen the same one (`claude --resume`) and
   they go on.
-- **One chat per task or phase.** When the manager says that all is recorded and no worker
-  runs, open a new chat and ask "what is the plan?": the project's memory is on GitHub.
+- **One chat per task or umbrella.** When the manager says that all is recorded (or offers a
+  new chat between phases, once this one is long), open a new chat and ask "what is the
+  plan?": the project's memory is on GitHub.
 - **Several tasks at once**: one manager per task, each with its own issue. Start the second
   one with `claude --worktree <short-name>`, so the two never switch each other's branch.
   Where the test suite uses one shared database, run one at a time: test runs erase each
@@ -41,7 +42,7 @@ spec reviewed and merge it, you hand-test, you approve and merge.
   know" is a fine answer. The two lines at the top of `AGENTS.md` "Questions to the human"
   set how: whether you read the code, and whether an error is expensive. With the second on
   `yes`, explanations of data differences are first attacked by a fresh strongest-model agent,
-  once per report.
+  once per report, and a PR that changes how figures are computed counts as risky.
 - **Hand-testing**: the manager tells you `PR #n ready, folder …, test: …`. The PR body's
   `## How to test by hand` has at most five steps. Test in that folder: it is on the PR's
   branch and its `.env.local` is already there. Do not switch branches in the main checkout
