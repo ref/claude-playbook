@@ -4,9 +4,10 @@ Trunk-based: `{{DEFAULT_BRANCH}}` is the only branch that reaches users, and eve
 lands on it through a squash PR that the HUMAN approves and merges. Quality does not rest on
 the human reading diffs: it comes from CI, the author breaking their own code to prove the
 tests, a review by a fresh session of every spec and of risky changes before users get
-them, and the rules below. This file holds the rules; the skills in `.agents/skills/` hold the
-procedures. Rules about one area of the product live in `docs/rules/<topic>.md` ("Project
-rules").
+them, and the rules below. This file holds the rules every session needs; the skills in
+`.agents/skills/` hold the procedures and the rules of their own steps. Each rule is written
+once: where two places still disagree, this file wins and the other is the bug. Rules about
+one area of the product live in `docs/rules/<topic>.md` ("Project rules").
 
 - **Commit as you go**, in logical commits; **push** at the natural end of a unit of work.
   Never add `Co-Authored-By`, `Claude-Session:` or any other AI-attribution or session
@@ -57,41 +58,31 @@ refuter.
 - **The refuter** (`.claude/agents/refuter.md`, the strongest model) runs only where an error
   is expensive AND a report compares data with its source and gives reasons for the
   differences or gaps: once per report, all its claims together, before the human sees
-  them. A bug it proves on our side is fixed, not asked about; what it marks as
-  changing the decision becomes a question, like any confirmed difference that leaves the
-  human something to decide; the rest is listed in the report, never dropped. Code,
-  design, tests, taste and a bug whose fix a failing test proves never start it; anywhere
-  else only the human does.
+  them; `do` step 6 says what becomes of each of its marks. Code, design, tests, taste and a
+  bug whose fix a failing test proves never start it; anywhere else only the human does.
 - **The human reads the code** → small PRs, and under `## What changed` one line per file:
   what and why. **Does not** → no file-by-file notes; say what changed for a user, what was
   checked and how, what could go wrong.
 
 ## Specs and plans
 
-An issue is a seed: two lines is a valid issue. The `do` skill decides what it needs:
-small and decided → done in place; small but resting on an unmade decision of the kind
-"Questions to the human" sends to them → ask first,
-record the answer as a comment on the issue; substantial (more than one PR, a new subsystem,
-a schema change, an architectural choice; when unsure, substantial) → a spec and a plan.
+An issue is a seed: two lines is a valid issue. The `do` skill decides what it needs (done
+in place, a question first, or a spec and a plan) and holds the procedure for each: who
+writes the spec, the sub-issues, the workers. What holds outside it:
 
 - **An agent-drafted issue records as the human's only what the human actually said.** A
   choice they did not voice is an `Open: <question>` line when "Questions to the human" sends
   it to them (an unmade decision: ask before code), otherwise `Decided by the agent: <what,
   and why>`.
-- The manager writes the spec and plan itself, after an interview with the human; never
-  delegated. They land in one docs-only PR (`docs/specs/`, `docs/plans/`), reviewed before
-  its merge.
-- Phases become sub-issues; the seed becomes the umbrella with one checklist line per
-  sub-issue, exactly `- [ ] #<n> — <title>` (the merge workflow ticks it).
-- Phases land on the trunk one by one; what users must not see yet lands hidden. A schema
-  change is its own additive, backward-compatible PR, merged before the phase that uses it.
-- Substantial work is implemented in fresh sessions, one worker per sub-issue; the spec
-  session never implements.
+- Phases land on the trunk one by one; what users must not see yet lands hidden (not linked,
+  or behind a flag), and the last phase reveals it. A schema change is its own additive,
+  backward-compatible PR, merged before the phase that uses it.
 - A brainstorm that outgrows its session hands off as an issue comment whose first line is
   `SUPERSEDING`; it outranks the issue body.
 - Every factual claim in a brief or spec carries its evidence class:
-  `[verified-by-execution]`, `[read-in-source]` or `[assumption]`. An unlabeled claim about
-  platform behavior in a spec is a blocker.
+  `[verified-by-execution]` (earned by executing in the session that writes it),
+  `[read-in-source]` or `[assumption]`. An unlabeled claim about platform behavior in a spec
+  is a blocker.
 
 ## Branch discipline
 
@@ -101,8 +92,6 @@ a schema change, an architectural choice; when unsure, substantial) → a spec a
   with the project's own setup where it has one, for example a script that also writes the
   worktree's `.env`.)_
 - One branch = one PR = one logical change. Never reuse a branch after its merge.
-- Rebase onto the trunk before opening the PR; after that, bring the trunk in by merge,
-  never a rebase (it would need a force push). Never commit over unresolved conflicts.
 - When three or more open PRs are READY to merge (both checks green), start no new task
   until the queue drains.
 
@@ -113,8 +102,6 @@ human who goes first.
 
 - `.github/workflows/ci.yml`
 - Add the rest as collisions actually happen.
-
-Lockfile conflicts are never resolved by hand: resolve the manifest, reinstall.
 
 ## Risky paths (reviewed before users get them)
 
@@ -151,26 +138,24 @@ share ONE dev database:
 
 ## Getting to the trunk
 
-`ship` (`.agents/skills/ship/SKILL.md`) is the procedure. The rules:
+`ship` (`.agents/skills/ship/SKILL.md`) is the procedure, from the rebase to the wait for the
+checks after every push, and holds the rules of its own steps: the pre-review, the PR's
+title and body, the fix rounds. The rules every session needs:
 
 - The full gate passes before every push (format with the formatter, never by hand):
 
       pnpm run format:check && pnpm run type-check && pnpm run lint && pnpm run knip && pnpm run build && pnpm test
 
-- **Prove the tests**: break every branch of logic the diff adds or changes and see a test
-  fail. A mutation that leaves the suite green is a missing test, written before the PR.
-- **Pre-review**: run `/code-review` on your own diff and fix what it finds.
-- The PR goes against the trunk through `gh pr create`, never a draft; its title is a
-  conventional commit; its body fills every template section honestly and links its issue
-  (`Closes #N`, `Refs #N`, or `No issue`).
+- **Prove the tests**: break every branch of logic the diff adds or changes, the way a
+  plausible bug would, and see a test fail. A mutation that leaves the suite green is a
+  missing test, written before the PR.
 - **Doc drift is a bug**: a diff that changes behavior described in `README.md`, this file
   or `docs/*` updates the doc in the same PR. Anything the human runs or must remember goes
   into `docs/RUNBOOK.md`.
-- **Two checks gate every merge**: `checks` and `pr-gates`, plus the human's merge. A spec
-  or plan PR, a PR with `## Gates changed` and, without a release workflow, a risky PR
-  ("Risky paths") also need a reviewer's approve before the merge ("Reviewer protocol");
-  nothing enforces that but the human. Required checks match job names literally: renaming
-  a CI job and the ruleset (`docs/RUNBOOK.md` "Branch protection") change together.
+- **Two checks gate every merge**: `checks` and `pr-gates`, plus the human's merge and, where
+  "Reviewer protocol" asks for one, a reviewer's approve. Required checks match job names
+  literally: renaming a CI job and the ruleset (`docs/RUNBOOK.md` "Branch protection") change
+  together.
 - **The gates are not part of the work.** Protected paths, listed in
   `.agents/scripts/gates-changed/protected.json`: the workflows, `.githooks/`, `.agents/`,
   `.claude/`, `AGENTS.md`, `CLAUDE.md`, `docs/rules/`, the secret-scan, test and lint
@@ -181,21 +166,6 @@ share ONE dev database:
   that changes one needs a non-empty `## Gates changed` section saying why (`pr-gates`
   fails it otherwise).
 
-## After the PR is open
-
-After every push to an open PR, wait for the checks in the background
-(`.agents/scripts/pr-wait/wait.mjs`) and act on the outcome; `ship` step 6 is the
-procedure.
-
-- `red` with the trunk red too → no fix round; call the human and stop.
-- `red` with the trunk green → fix it yourself, gate, push, wait again. A reviewer's
-  blocker is fixed the same way. Never by weakening a test or a gate.
-- **At most three fix rounds per PR**; red after the third → call the human. A red that is
-  not about the diff, or a question only the human can answer → call the human.
-- `green` → tell the human the PR is ready (on a PR that needs a reviewer: that it needs
-  their review). `merged` → say so. Anything else (`timeout`, `moved`, `closed`, `error`) →
-  call the human.
-
 ## Tests are the safety net — never game them
 
 - Never delete, skip (`.skip`/`.only`), weaken or mock away an existing test to get green.
@@ -203,19 +173,13 @@ procedure.
   reason; `pr-gates` fails an undeclared one.
 - Test-first for behavioral changes: a regression test that FAILS on current code, then the
   fix. Where test-first does not apply (indexes, pure deletion, logging), say so.
-- A new test must also fail against a plausible-but-wrong implementation.
 
 ## Reviewer protocol
 
-- `.agents/skills/review/SKILL.md` is the protocol. The reviewer runs before the merge of
-  every spec or plan PR and every PR with `## Gates changed`, and on the trunk before a
-  release the human judges risky; without a release workflow, before the merge of a risky
-  PR instead ("Risky paths"). The human starts it, in a fresh session on any model or
-  runtime; no other PR gets one.
-- The reviewer is never the authoring session and VERIFIES BY EXECUTING. It reports as one
-  PR comment opening `Reviewed-by: <runtime>/<model>, head <sha>` and ending
-  `VERDICT: approve` or `VERDICT: blocker`; a verdict left in a transcript did not happen.
-- It never pushes, merges or asks the human: a question goes into the verdict as a blocker.
+`.agents/skills/review/SKILL.md` is the protocol and holds the reviewer's own rules. A
+reviewer reads every spec or plan PR and every PR with `## Gates changed` before its merge,
+and risky code when "Risky paths" says; no other PR gets one. The human starts it, in a fresh
+session on any model or runtime, and nothing enforces it but the human.
 
 ## Model routing
 

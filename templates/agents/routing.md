@@ -22,6 +22,5 @@ worker, a subagent) are what that session uses, named explicitly.
 Effort is how long the model thinks per step: medium is normal; high is slower and costs
 roughly 1.5–2×.
 
-A subagent never inherits its parent's model: the session that starts one names the model
-in the call. A worker runs on the row above unless the manager states a reason in the brief
-for raising it; the manager does not lower it.
+A worker runs on its row unless the manager states a reason in the brief for raising it; the
+manager does not lower it.

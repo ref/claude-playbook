@@ -7,11 +7,11 @@ You are shipping the current branch: bring it up to date with the trunk, run the
 prove the tests, run the pre-review, push, open the PR, then wait for the checks and act on
 the outcome. Run this when the work is done and committed.
 
-**`AGENTS.md` "Getting to the trunk" holds the rules; this file is the procedure.** Where a
-rule in the two disagrees, `AGENTS.md` wins and this file is the bug. A red step
-stops the ship; it is never skipped. GitHub reads go through `gh api` (REST); the PR is
-opened and edited with `gh pr create` and `gh pr edit`, which a permission setup can allow
-without allowing every API write. There are no draft PRs.
+**This file is the procedure and holds the rules of its own steps; `AGENTS.md` "Getting to
+the trunk" holds the ones every session needs.** A red step stops the ship; it is never
+skipped. GitHub reads go through `gh api` (REST); the PR is opened and edited with
+`gh pr create` and `gh pr edit`, which a permission setup can allow without allowing every
+API write. There are no draft PRs.
 
 Find the trunk, the base of every PR:
 
@@ -38,14 +38,14 @@ rebase would need a force push, which is forbidden to you):
     git fetch origin --prune
     git merge origin/<trunk>
 
-Resolve conflicts honestly, per file. A lockfile is never resolved by hand: resolve the
-manifest, then reinstall and let the package manager rebuild the lockfile.
+Resolve conflicts honestly, per file, and never commit over an unresolved one. A lockfile is
+never resolved by hand: resolve the manifest, then reinstall and let the package manager
+rebuild the lockfile.
 
 ## 3. Run the full gate, then prove the tests
 
-Exactly as `AGENTS.md` defines it. Red is a stop: fix the code. Never delete, skip, weaken
-or mock away a test to get green; fix formatting with the formatter. If you must change a
-test, declare it under `## Tests changed` in step 5.
+Exactly as `AGENTS.md` "Getting to the trunk" defines it. Red is a stop: fix the code, never
+the test (`AGENTS.md` "Tests are the safety net").
 
 Then break your own code. A code PR gets no reviewer, and a test that stays green when the
 new logic is broken pins nothing. For every branch of logic the diff adds or changes (a
@@ -66,9 +66,6 @@ carries its summary. Then:
 
     git push -u origin <branch>
 
-`--no-verify`, `SKIP_PUSH_GATE` and `ALLOW_DIRECT_PUSH` are the human's overrides and are
-forbidden to you.
-
 ## 5. Open the PR
 
 Write the body to a scratch file outside the repository, following
@@ -83,61 +80,33 @@ If a PR already exists for this branch, the push updated it: do not open a secon
 **Title:** a conventional commit (`feat(feed): …`); it becomes the squash-commit title and
 `pr-gates` fails anything else.
 
-**Body:** write these, do not just fill them. `pr-gates` tests them for presence; the
-human and any reviewer read them for truth.
-
-- **Issue link:** `Closes #<n>`, `Refs #<n>` for an umbrella that stays open, or `No issue`.
-  Exactly one kind.
-- **`## What changed`:** three lines; where `AGENTS.md` says the human reads the code, one
-  more line per file, what and why.
-- **`## Decided without asking`:** every choice you made that nobody asked for, in plain
-  words, with what it rests on (`AGENTS.md` "Questions to the human"), or `nothing`.
-- **`## How to test by hand`:** at most five concrete steps, where to go, what to click,
-  what must happen; the section the human tests by.
-- **`## Evidence`:** the gate's final lines, the tests added by name, each mutation of
-  step 3 with the test that caught it (`removed the guest filter → "lists only mains"
-  failed`), the pre-review's summary. Real output, never a claim. A screenshot only when one is cheap with tooling the
-  project already has; otherwise `## How to test by hand` is the evidence for UI. Never set
-  up a browser or screenshot pipeline for a PR.
-- **`## Tests changed`:** `none`, or every deleted, skipped or weakened test with the
-  reason, each named by its file (the path or the file name). `pr-gates` fails a finding
-  whose file is not named here.
-- **`## Docs`:** `* <file> — <what changed>` bullets for every doc the diff makes stale, or
-  `Docs: none — <real reason>`. Anything the human runs or must remember goes in the
-  RUNBOOK.
-- **`## Risk nearby`:** what this could regress.
-- **`## Gates changed`:** only when the diff touches a protected path (`AGENTS.md` "The
-  gates are not part of the work"; the list is `.agents/scripts/gates-changed/protected.json`).
-  The template carries the heading inside a comment: move it out and say why the gate
-  changes. `pr-gates` fails a protected-path change without a filled section.
+**Body:** write the sections, do not just fill them. The template's comment under each
+heading says what belongs there, the issue link on its first line and the commented-out
+`## Gates changed` included. `pr-gates` tests the sections for presence; the human and any
+reviewer read them for truth.
 
 If the diff touches something `AGENTS.md` flags as one-branch-at-a-time (a schema, a
-generated artifact), say so and confirm the generated artifact is in this PR. If test-first
-did not apply (docs, config, pure deletion), say so outright.
+generated artifact), say so and confirm the generated artifact is in this PR.
 
 ## 6. Wait for the checks, then report
 
-`AGENTS.md` "After the PR is open" holds the rules of this step. After every push to the PR
-(the one that opened it, and every fix push after it), start the wait in the background
-(the Bash tool's `run_in_background`, timeout 40 minutes, longer than the wait's own 30),
-with the sha you just pushed (`git rev-parse HEAD`) written out literally, so the command
-matches its allow rule and never stalls on a permission prompt:
+After every push to the PR (the one that opened it, and every fix push after it), start the
+wait in the background (the Bash tool's `run_in_background`, timeout 40 minutes, longer than
+the wait's own 30), with the sha you just pushed (`git rev-parse HEAD`) written out
+literally, so the command matches its allow rule and never stalls on a permission prompt:
 
     node .agents/scripts/pr-wait/wait.mjs --pr <n> --sha <pushed sha>
 
-**A spec or plan PR** (any changed file under `docs/specs/` or `docs/plans/`), **a
-gates PR** (one with a `## Gates changed` section) and, in a project without
-`.github/workflows/release.yml`, **a risky PR** (`AGENTS.md` "Risky paths") are the kinds
-a reviewer reads before the merge. Nothing starts that reviewer automatically: on `green`,
-the report to the human says so (below), and the human runs `/review <n>` in a fresh
-session. A blocker the human passes back is fixed like a failed check, and counts as a fix
-round. Any other PR gets no reviewer; where the project releases by hand, the human runs
-one before a risky release.
+**A PR that a reviewer reads before the merge** (`AGENTS.md` "Reviewer protocol" says which;
+a spec or plan PR is one with a changed file under `docs/specs/` or `docs/plans/`, a gates
+PR one with a `## Gates changed` section): nothing starts that reviewer automatically, so on
+`green` the report to the human says it is due (below). A blocker the human passes back is
+fixed like a failed check, and counts as a fix round.
 
 You are woken when it ends. Its last line is one JSON object; act on `outcome`:
 
-- **`red`**: before any fix, check the trunk (`AGENTS.md` "After the PR is open"), with the
-  trunk's name you resolved at the top in place of `<trunk>`:
+- **`red`**: before any fix, check the trunk, with the trunk's name you resolved at the top
+  in place of `<trunk>`:
 
       gh api "repos/{owner}/{repo}/actions/workflows/ci.yml/runs?branch=<trunk>&event=push&per_page=10" --jq '[.workflow_runs[] | select(.conclusion != "cancelled")][0] | "\(.id) \(.status) \(.conclusion // "") \(.html_url)"'
 
@@ -175,7 +144,8 @@ You are woken when it ends. Its last line is one JSON object; act on `outcome`:
 
   Then gate (step 3), commit, push (a PR edit alone needs none of the three), and start
   the wait again. Count the rounds, a PR edit included: after the third fix, a further
-  `red` is not fixed; call the human with what is still red.
+  `red` is not fixed; call the human with what is still red. A fix that needs an answer only
+  the human can give is not attempted either: call the human.
 - **`merged`**: the human merged it, or auto-merge did. Report `PR #<n> merged`.
 - **`green`**: call the human. Report `PR #<n> merged` when the human enabled auto-merge and
   the PR is merged (`gh api repos/{owner}/{repo}/pulls/<n> --jq .merged` prints `true`), else

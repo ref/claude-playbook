@@ -63,17 +63,9 @@ toolchain is out of scope: say so and stop.
 
 Not installed: the playbook's own `scripts/smoke.test.mjs` and `scripts/check-templates*`.
 
-Project-owned, installed once and never overwritten: `AGENTS.md`, `CLAUDE.md`,
-`docs/RUNBOOK.md`, `.worktreeinclude`, `.github/workflows/ci.yml`,
-`.github/workflows/release.yml` (its `ADAPT` blocks),
-`.agents/scripts/gates-changed/protected.json` (the project adds its own gate files),
-`.github/dependabot.yml` and the merged `.claude/settings.json`. `playbook-update` never
-overwrites them: it merges what the playbook changed in each template since the lock into
-the project's version, shows it hunk by hunk, and applies a hunk only on the human's yes: for
-`.claude/settings.json` the template owns the `attribution` keys, its own
-`permissions.allow` entries and its own hook entries, and the project's other keys, allow
-rules and hooks stay. A run that finds a difference and applies nothing still reports the
-file and the declined hunks.
+The files this page adapts to the project are the project's from here on: a later sync never
+overwrites one, it merges the playbook's changes in, hunk by hunk on the human's yes. Step 5
+of the `playbook-update` skill names those files and holds the rules.
 
 Also write:
 
@@ -268,13 +260,10 @@ One line per check: `PASS`, `FAIL` or `SKIP <reason>`, printed verbatim, never s
 8. A throwaway PR with a code change (closed unmerged) shows `checks` and `pr-gates`. SKIP
    it until the adoption PR has merged, and say so. **Not earlier:** `pr-gates` triggers on
    `pull_request_target`, which runs the default branch's copy of the workflow file and of
-   `.agents/scripts/`. On the adoption PR itself they do not run at all (no
-   red check and no report), and neither do they on a throwaway PR opened before the
-   merge. Only `checks` reports on the adoption PR. So the human's order (`docs/SETUP.md`
-   §3) is: edit the ruleset to require only `checks` BEFORE merging, if an active ruleset
-   still requires earlier check names (they never report again, and the merge would stay
-   blocked); merge; open the throwaway PR so that `pr-gates` reports; then require both. The same holds when a playbook
-   update changes a script's command line: that PR is judged by the old scripts.
+   `.agents/scripts/`, so before that merge it does not run at all (no red check and no
+   report); only `checks` reports on the adoption PR. `docs/SETUP.md` §3 holds the human's
+   order around that. The same holds when a playbook update changes a script's command
+   line: that PR is judged by the old scripts.
 
 ## Summarize and offer the first commit
 

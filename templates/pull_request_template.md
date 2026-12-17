@@ -3,7 +3,7 @@ Closes #<n>
 
 ## What changed
 
-<!-- Three lines at most: what changed and why. Where AGENTS.md says the human reads the code, one more line per file. -->
+<!-- Three lines at most: what changed and why. Where AGENTS.md says the human reads the code, one more line per file: what and why. -->
 
 ## Decided without asking
 
@@ -19,7 +19,7 @@ nothing
 
 ## Evidence
 
-<!-- The gate's final lines, the tests added by name, each mutation with the test that caught it, the pre-review's summary. Real output, never a claim. A screenshot only when one is cheap with tooling the project already has; otherwise "How to test by hand" is the evidence for UI. Never set up a browser or screenshot pipeline for a PR. -->
+<!-- The gate's final lines, the tests added by name, each mutation with the test that caught it (`removed the guest filter → "lists only mains" failed`), the pre-review's summary. Real output, never a claim. A screenshot only when one is cheap with tooling the project already has; otherwise "How to test by hand" is the evidence for UI. Never set up a browser or screenshot pipeline for a PR. -->
 
 ## Tests changed
 
@@ -29,7 +29,7 @@ none
 
 ## Docs
 
-<!-- `* <file> — <what changed>` bullets, or `Docs: none — <reason>`. Anything the human runs or must remember goes in the RUNBOOK. -->
+<!-- `* <file> — <what changed>` bullets for every doc the diff makes stale, or `Docs: none — <real reason>`. Anything the human runs or must remember goes in the RUNBOOK. -->
 
 Docs: none —
 
@@ -39,7 +39,7 @@ Docs: none —
 
 -
 
-<!-- Only when the diff touches a protected path (.agents/scripts/gates-changed/protected.json lists them: workflows, .githooks, .agents, .claude, AGENTS.md, CLAUDE.md, docs/rules, the secret-scan, test and lint configs, package.json scripts): move the heading below out of this comment and say why the gate changes. pr-gates fails a protected-path change without it.
+<!-- Only when the diff touches a protected path (AGENTS.md "The gates are not part of the work" names them; the list is .agents/scripts/gates-changed/protected.json): move the heading below out of this comment and say why the gate changes. pr-gates fails a protected-path change without it.
 
 ## Gates changed
 

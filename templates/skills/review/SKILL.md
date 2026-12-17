@@ -14,9 +14,9 @@ You are the reviewer for PR #`<pr>`. Unless `AGENTS.md` says the human reads the
 code, you are the only reader of this diff. You report; you never fix. The author fixes blockers and you
 review again.
 
-`AGENTS.md` holds the rules; `CLAUDE.md` loads it into this session (a runtime that does not:
-read it before the diff). This file is the procedure; where a
-rule in the two disagrees, `AGENTS.md` wins and this file is the bug.
+`AGENTS.md` holds the project's rules; `CLAUDE.md` loads it into this session (a runtime that
+does not: read it before the diff). This file is the protocol and holds the reviewer's own
+rules.
 
 ## Scope
 
@@ -84,10 +84,9 @@ guard whose helper returns the wrong default. Run the evidence and report what y
    the section does not declare and justify is a blocker. The test-integrity step of
    `pr-gates` catches the mechanical cases; you catch the rest (an assertion loosened in
    place).
-2. **Gate integrity.** Does the diff touch a protected path
-   (`.agents/scripts/gates-changed/protected.json` at the trunk lists them: workflows,
-   hooks, `.agents/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`, `docs/rules/`, the secret-scan,
-   test and lint configs, the `scripts` of `package.json`)? Read those hunks line by line;
+2. **Gate integrity.** Does the diff touch a protected path (`AGENTS.md` "The gates are not
+   part of the work" names them; the list is `.agents/scripts/gates-changed/protected.json`
+   at the trunk)? Read those hunks line by line;
    any weakening is a blocker unless the PR asks for it outright and the issue justifies
    it: a workflow or step deleted, a trigger narrowed, a `paths-ignore` widened, an `if:`
    that exempts more, `continue-on-error` added, a timeout raised past reason, the

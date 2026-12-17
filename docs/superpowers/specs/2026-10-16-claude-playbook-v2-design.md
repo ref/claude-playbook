@@ -508,3 +508,18 @@ issue 3 of this repository. The texts now say:
   the refuter reads explanations, not code. Ordinary code PRs still get no reviewer.
 - **`playbook-update` takes one yes for all kept-identical files nobody changed in the
   project**; a file changed there is still asked about alone.
+
+### Decision 2026-12-17: each rule is written once
+
+A read of the sixteen texts paragraph by paragraph found 46 of 483 paragraphs repeating a rule
+written elsewhere, and a copy drifts from its original with every change. The texts now say:
+
+- **`AGENTS.md` holds the rules every session needs; a skill holds the rules of its own
+  steps.** The rules after the PR is open, the PR's title and body and the pre-review live in
+  `ship`; the reviewer's own rules in `review`; who writes the spec, the sub-issues and the
+  workers in `do`. `AGENTS.md` names the skill and stops. Where two places still disagree
+  `AGENTS.md` wins: said once, there, and no longer at the top of every skill.
+- **The PR template's comments say what each section holds.** `ship` points at them instead
+  of repeating them.
+- **The protected paths are named in `AGENTS.md` "The gates are not part of the work" and
+  listed in `protected.json`.** The RUNBOOK, the reviewer and the PR template point there.

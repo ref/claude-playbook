@@ -144,7 +144,7 @@ const ASSERT_WORDS = {
   'assertions-weakened': (d) => `${d} check${d === '1' ? '' : 's'} made weaker`,
 };
 
-// A spec or a plan: its PR is reviewed before the merge (`AGENTS.md` "Specs and plans").
+// A spec or a plan: its PR is reviewed before the merge (`AGENTS.md` "Reviewer protocol").
 const SPEC_RE = /^docs\/(specs|plans)\//;
 
 // The flags: [{ kind, files: [{ path, example? }] }], in the order the summary shows them.

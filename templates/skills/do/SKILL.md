@@ -20,12 +20,12 @@ decision made you do yourself, in this session**, with no worker, no plan and no
 (step 3). You are restartable: the umbrella issue, the PRs and the committed docs are the
 state, never your context.
 
-`AGENTS.md` holds the rules and this file the procedure. Where a rule in the two
-disagrees, `AGENTS.md` wins and this file is the bug. GitHub reads below go through
-`gh api` (REST), whose `{owner}` and `{repo}` `gh` fills in itself; writes go through `gh`'s
-own commands (`gh issue create`, `gh issue edit`, `gh issue comment`), which a permission
-setup can allow without allowing every API write. Long texts go in a scratch file outside
-the repository, passed as `--body-file`.
+`AGENTS.md` holds the rules every session needs; this file is the procedure and holds the
+rules of its own steps. GitHub reads below go through `gh api` (REST), whose `{owner}` and
+`{repo}` `gh` fills in itself; writes go through `gh`'s own commands (`gh issue create`,
+`gh issue edit`, `gh issue comment`), which a permission setup can allow without allowing
+every API write. Long texts go in a scratch file outside the repository, passed as
+`--body-file`.
 
 The human is pulled in at four points: your planning questions, the spec PR's review and
 merge, the hand test, the merge. In between, only a question that `AGENTS.md` "Questions to
@@ -60,8 +60,7 @@ to the spec and the plan.
 
 ## 3. Stage gate: what does this issue need next?
 
-An issue is a seed: two lines and a title is a valid issue. Decide on two axes, size and
-uncertainty.
+Decide what the issue needs on two axes, size and uncertainty.
 
 - **Size.** Substantial when it takes more than one PR, introduces a subsystem, changes a
   schema or makes an architectural choice. When unsure, it is substantial.
@@ -121,21 +120,17 @@ approved section by section. On a UI or design question the ask-first rule above
 before any approach or mockup, and every approach carries its cost.
 
 - Spec: `docs/specs/YYYY-MM-DD-<topic>-design.md` (problem, decisions, rejected
-  alternatives and why). Every claim about platform behavior carries an evidence label,
-  and `[verified-by-execution]` is earned by executing during this session.
+  alternatives and why), its claims labelled as `AGENTS.md` "Specs and plans" asks.
 - Plan: `docs/plans/YYYY-MM-DD-<topic>.md`, bite-sized tasks grouped into phases, each
   phase sized to one PR, written for an engineer with no context. Say which phases are
   independent of each other.
-- The phases land on the trunk one by one (`AGENTS.md` "Specs and plans"). A phase that
-  users must not see yet lands hidden (not linked, or behind a flag), and the last phase
-  reveals it. A schema change is its own phase, additive and backward-compatible, ordered
-  before the phase that uses it.
+- Order the phases by the landing rules of `AGENTS.md` "Specs and plans": what stays hidden
+  until the last phase, and a schema change as a phase of its own.
 - Commit both in a docs-only PR with `Refs #<issue>`, following the `ship` skill yourself;
   the human merges it (`checks` skips its heavy
   steps for documents and stays green).
-- The spec PR is the one kind of PR a reviewer reads before the merge: spec errors are the
-  expensive ones. Nothing starts that reviewer automatically: tell the human the spec PR
-  needs `/review <pr>` in a fresh session (any model or runtime) before the merge. Fix the
+- The spec PR waits for a reviewer before its merge (`AGENTS.md` "Reviewer protocol"): spec
+  errors are the expensive ones. `ship` tells the human when the review is due; fix the
   blockers the verdict lists, push, and tell the human the new head needs a new review.
 - File one sub-issue per phase (`gh issue create --title '<title>' --body-file <file>`,
   which prints the new issue's URL), each linking the spec and carrying `Refs #<issue>`.
@@ -159,8 +154,6 @@ merge it builds from files that do not exist yet. Check before step 5:
 `gh api repos/{owner}/{repo}/pulls/<pr> --jq .merged` prints `true`.
 
 ## 5. Start the workers
-
-Only substantial work reaches this step: a plan with phases.
 
 First bring the main checkout (the first path of `git worktree list`) up to date: `git pull
 --ff-only` there, when it is on the trunk and clean. When it is clean on a branch whose PR is
@@ -201,7 +194,7 @@ a worker finishes; never wait in a loop.
 - **A question or a fix** goes to the same worker: it has its folder and its memory. Answer
   from `AGENTS.md`, the spec and the plan; what those leave open follows "Questions to the
   human" in `AGENTS.md`.
-- **A red the worker gave up on** (three fix rounds, `AGENTS.md`) goes to the human first.
+- **A red the worker gave up on** (the fix rounds of `ship` step 6) goes to the human first.
 - **A report, a worker's or your own, that compares data with its source and explains the
   differences**, where `AGENTS.md` says an error is expensive: start the `refuter` agent
   first, with the bare claims, numbered, and where the data and the code are (the worker's
@@ -211,10 +204,10 @@ a worker finishes; never wait in a loop.
   **our bug** goes back to the worker as a fix (in your own work you fix it), and the claim
   is corrected in the PR; **changes the decision** goes to the human as a question, and so
   does a surviving claim that leaves the human something to decide ("Questions to the human");
-  the rest goes to them as a list. The worker's own "confirmed" is not enough.
+  the rest goes to them as a list, never dropped. The worker's own "confirmed" is not enough.
 - **A PR is ready**: tell the human `PR #<n> ready, folder <the worker's folder>, test: <the
   first step of its "How to test by hand">`, plus what it lists under "Decided without
-  asking". Where `AGENTS.md` "Getting to the trunk" wants a reviewer before the merge, the
+  asking". Where `AGENTS.md` "Reviewer protocol" wants a reviewer before the merge, the
   line says `PR #<n> needs /review <n> in a fresh session before the merge` instead of
   `ready`. You never approve or merge.
 - **A PR is merged**: remove the worker's folder and branches, each command its own call,

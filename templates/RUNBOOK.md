@@ -189,8 +189,8 @@ has the form, field by field):
       checks
       pr-gates
 
-- Settings → Billing → Budgets: an Actions budget that does **not** stop usage, so a month
-  over the included minutes never stops CI.
+- Settings → Billing → Budgets: an Actions budget that does **not** stop usage ("CI shape"
+  says why).
 
 Renaming a CI job silently detaches the lock: the ruleset keeps waiting for the old string,
 and a required check nobody reports never goes red, it waits forever with the merge button
@@ -271,8 +271,7 @@ if GitHub did not let the script pin it, pin it once yourself (the issue page �
    Secrets and variables → Actions). One secret and one call per application.
 3. Fill the `ADAPT` blocks of `.github/workflows/release.yml`: the image name, the site
    URL, the smoke, the database the verification needs.
-4. Settings → Billing → Budgets: an Actions budget that does **not** stop usage.
-5. Run the release. The step **Deploy** is green and **Wait for the site** prints
+4. Run the release. The step **Deploy** is green and **Wait for the site** prints
    `The site runs build <number>.` The first release's notes list every PR ever merged
    (there is no previous tag); that is expected.
 
@@ -282,12 +281,11 @@ if GitHub did not let the script pin it, pin it once yourself (the issue page �
   ruleset still applies to you unless you put yourself on its bypass list (SETUP section 3).
   Prefer a PR.
 - `SKIP_PUSH_GATE=1 git push …`: skip the local static gate.
-- Changing a protected path (`.agents/scripts/gates-changed/protected.json` lists them:
-  the workflows, `.githooks/`, `.agents/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`,
-  `docs/rules/`, the secret-scan, test and lint configs, the `scripts` of `package.json`)
-  is a PR you open yourself, or review with particular care when an agent opens it. The
-  protection is the rule in `AGENTS.md`, the reviewer's gate-integrity check and the
-  `## Gates changed` section `pr-gates` demands.
+- Changing a protected path (`AGENTS.md` "The gates are not part of the work" names them;
+  the list is `.agents/scripts/gates-changed/protected.json`) is a PR you open yourself, or
+  review with particular care when an agent opens it. The protection is the rule in
+  `AGENTS.md`, the reviewer's gate-integrity check and the `## Gates changed` section
+  `pr-gates` demands.
 
 ## When something looks broken
 
