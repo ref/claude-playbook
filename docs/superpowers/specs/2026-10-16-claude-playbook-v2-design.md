@@ -540,3 +540,21 @@ the session runs under the human's login, so nothing else stopped it. The guard 
   `pulls/<n>/ccr/auto_merge`, where a cloud session enables auto-merge. Both were let through.
 
 Not verified: that a project's `PreToolUse` hooks run in a cloud session at all [assumption].
+
+### Decision 2026-12-17: the wait reads the trunk, not the session
+
+After every red, `ship` had the session query the trunk's latest run, skip the cancelled
+ones, wait for one still going and query again: 175 words of procedure, run often, and a
+slip there spends a fix round on a break that is not the PR's. `wait.mjs` now does it and
+reports `trunk` (`red`, `green`, `pending`, `unknown`) on the same JSON line.
+
+- **Only for a check that runs the code.** A red `pr-gates` or a red commit status does not
+  read the trunk: the trunk cannot break a title or a missing section. The text asked for the
+  trunk on every red.
+- **The same deadline.** A trunk run still going when the wait's 30 minutes end is `pending`,
+  and `ship` starts the wait again.
+- `gh run watch` leaves the allow rules: nothing uses it any more.
+
+Left as text on purpose: the `status` report, the same-patch check of `review` and the
+manager's cleanup after a worker. They run rarely, and a script with its tests would cost
+more to keep than the paragraphs do.

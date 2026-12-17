@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { REQUIRED, classify, waitFor } from './wait.mjs';
+import { REQUIRED, classify, trunkOf, waitFor } from './wait.mjs';
 
 const SHA = 'a'.repeat(40);
 
@@ -166,11 +166,12 @@ function harness(polls, { head = SHA } = {}) {
   let i = 0;
   const current = () => polls[Math.min(i, polls.length - 1)];
   const sleeps = [];
+  const trunkReads = [];
   const api = {
     pull() {
       const p = current();
       if (p.error) throw new Error(p.error);
-      return p.pull ?? { state: 'open', merged: false, headSha: head };
+      return p.pull ?? { state: 'open', merged: false, headSha: head, baseRef: 'master' };
     },
     checkRuns() {
       return current().checkRuns ?? [];
@@ -178,9 +179,16 @@ function harness(polls, { head = SHA } = {}) {
     statuses() {
       return current().statuses ?? [];
     },
+    trunkRuns(branch) {
+      trunkReads.push(branch);
+      const p = current();
+      if (p.trunkError) throw new Error(p.trunkError);
+      return p.trunkRuns ?? [];
+    },
   };
   return {
     api,
+    trunkReads,
     sleeps,
     now: () => clock,
     sleep: async (ms) => {
@@ -260,6 +268,88 @@ test('waitFor stops with error after five API failures in a row', async () => {
   assert.equal(r.outcome, 'error');
   assert.match(r.description, /Bad credentials/);
   assert.equal(h.sleeps.length, 4);
+});
+
+// A push run of ci.yml on the trunk, newest first, as the API lists them.
+function trunkRun(id, status, conclusion = null) {
+  return { id, status, conclusion, html_url: `https://ci/trunk/${id}` };
+}
+
+test('trunkOf: the newest run decides, red or green', () => {
+  assert.deepEqual(trunkOf([trunkRun(2, 'completed', 'failure'), trunkRun(1, 'completed', 'success')]), {
+    state: 'red',
+    url: 'https://ci/trunk/2',
+  });
+  assert.deepEqual(trunkOf([trunkRun(2, 'completed', 'success'), trunkRun(1, 'completed', 'failure')]), {
+    state: 'green',
+    url: 'https://ci/trunk/2',
+  });
+  assert.equal(trunkOf([trunkRun(2, 'completed', 'timed_out')]).state, 'red');
+});
+
+test('trunkOf: a cancelled run is skipped, the next merge cancelled it', () => {
+  const runs = [trunkRun(3, 'completed', 'cancelled'), trunkRun(2, 'completed', 'failure'), trunkRun(1, 'completed', 'success')];
+  assert.deepEqual(trunkOf(runs), { state: 'red', url: 'https://ci/trunk/2' });
+});
+
+test('trunkOf: a run still going is pending, and no run at all is unknown', () => {
+  for (const status of ['queued', 'in_progress', 'waiting', 'pending']) {
+    assert.deepEqual(trunkOf([trunkRun(2, status), trunkRun(1, 'completed', 'failure')]), { state: 'pending', url: 'https://ci/trunk/2' }, status);
+  }
+  assert.deepEqual(trunkOf([]), { state: 'unknown' });
+  assert.deepEqual(trunkOf([trunkRun(1, 'completed', 'cancelled')]), { state: 'unknown' });
+});
+
+test('waitFor: a red check on a red trunk says so, with the trunk run', async () => {
+  const h = harness([{ checkRuns: [run('checks', 'failure')], trunkRuns: [trunkRun(9, 'completed', 'failure')] }]);
+  const r = await waitFor({ pr: 7, sha: SHA, ...h, ...OPTS });
+  assert.equal(r.outcome, 'red');
+  assert.deepEqual(r.trunk, { state: 'red', url: 'https://ci/trunk/9' });
+  assert.deepEqual(h.trunkReads, ['master']);
+});
+
+test('waitFor: a red check on a green trunk is the PR\'s own', async () => {
+  const h = harness([{ checkRuns: [run('checks', 'failure')], trunkRuns: [trunkRun(9, 'completed', 'success')] }]);
+  const r = await waitFor({ pr: 7, sha: SHA, ...h, ...OPTS });
+  assert.equal(r.trunk.state, 'green');
+});
+
+test('waitFor: a red pr-gates alone does not read the trunk, it never runs the code', async () => {
+  const h = harness([{ checkRuns: [run('checks', 'success'), run('pr-gates', 'failure', 2)], trunkRuns: [trunkRun(9, 'completed', 'failure')] }]);
+  const r = await waitFor({ pr: 7, sha: SHA, ...h, ...OPTS });
+  assert.equal(r.outcome, 'red');
+  assert.equal(r.trunk, undefined);
+  assert.deepEqual(h.trunkReads, []);
+  // Nor does a failed commit status: it is not a run of the code either.
+  const s = harness([{ checkRuns: GREEN_RUNS, statuses: [{ context: 'deploy/preview', state: 'failure' }] }]);
+  assert.equal((await waitFor({ pr: 7, sha: SHA, ...s, ...OPTS })).trunk, undefined);
+});
+
+test('waitFor: waits for a trunk run that is still going, then reports it', async () => {
+  const red = { checkRuns: [run('checks', 'failure')] };
+  const h = harness([
+    { ...red, trunkRuns: [trunkRun(9, 'in_progress'), trunkRun(8, 'completed', 'success')] },
+    { ...red, trunkRuns: [trunkRun(9, 'in_progress'), trunkRun(8, 'completed', 'success')] },
+    { ...red, trunkRuns: [trunkRun(9, 'completed', 'failure'), trunkRun(8, 'completed', 'success')] },
+  ]);
+  const r = await waitFor({ pr: 7, sha: SHA, ...h, ...OPTS });
+  assert.deepEqual(r.trunk, { state: 'red', url: 'https://ci/trunk/9' });
+  assert.deepEqual(h.sleeps, [30_000, 30_000]);
+});
+
+test('waitFor: a trunk run that outlives the wait is reported as pending', async () => {
+  const h = harness([{ checkRuns: [run('checks', 'failure')], trunkRuns: [trunkRun(9, 'in_progress')] }]);
+  const r = await waitFor({ pr: 7, sha: SHA, ...h, ...OPTS });
+  assert.equal(r.outcome, 'red');
+  assert.deepEqual(r.trunk, { state: 'pending', url: 'https://ci/trunk/9' });
+  assert.equal(h.sleeps.length, 60);
+});
+
+test('waitFor: a trunk that cannot be read is unknown, and the red still stands', async () => {
+  const h = harness([{ checkRuns: [run('checks', 'failure')], trunkError: 'HTTP 404' }]);
+  const r = await waitFor({ pr: 7, sha: SHA, ...h, ...OPTS });
+  assert.equal(r.outcome, 'red');
+  assert.deepEqual(r.trunk, { state: 'unknown', description: 'HTTP 404' });
 });
 
 test('the CLI refuses to run without --pr', () => {

@@ -1,8 +1,9 @@
 // Waits on one pull request head and reports the first decisive outcome: `red` as soon as
 // any check or status fails, `green` once every required check passed, `merged` when the PR
 // was merged meanwhile (auto-merge, or the human), `timeout` when the wait outlives its
-// limit. The `ship` skill runs it in the background after every push and acts on the one
-// JSON line it prints.
+// limit. A `red` from a check that runs the code also says whether the trunk itself is red
+// (`trunk`): that red is not the PR's to fix. The `ship` skill runs it in the background
+// after every push and acts on the one JSON line it prints.
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
@@ -51,9 +52,38 @@ export function classify({ checkRuns, statuses, since }) {
   return { outcome, failed, pending };
 }
 
-// api: { pull(pr) -> { state, merged, headSha }, checkRuns(sha), statuses(sha) }; any of
-// them may throw. sha: the head this wait is for; while the PR shows another head (GitHub
-// not caught up with the push yet) nothing is judged, and after movedGraceMs it is `moved`.
+// runs: the push runs of ci.yml on the PR's base branch, newest first. The newest one that
+// was not cancelled decides: the `concurrency` group cancels a trunk run when the next merge
+// lands, so a cancelled run says nothing. The open `master-red` issue is not the signal; it
+// can outlive its red.
+export function trunkOf(runs) {
+  const run = runs.find((r) => r.conclusion !== 'cancelled');
+  if (!run) return { state: 'unknown' };
+  const url = run.html_url ?? '';
+  if (run.status !== 'completed') return { state: 'pending', url };
+  if (FAILED.has(run.conclusion)) return { state: 'red', url };
+  return PASSED.has(run.conclusion) ? { state: 'green', url } : { state: 'unknown' };
+}
+
+// Reads the trunk for a red PR, waiting for a run that is still going until the deadline.
+async function readTrunk({ api, branch, sleep, now, deadline, intervalMs, log }) {
+  for (;;) {
+    let trunk;
+    try {
+      trunk = trunkOf(await api.trunkRuns(branch));
+    } catch (error) {
+      return { state: 'unknown', description: error.message };
+    }
+    if (trunk.state !== 'pending' || now() >= deadline) return trunk;
+    log(`red; waiting for the trunk's own run: ${trunk.url}`);
+    await sleep(intervalMs);
+  }
+}
+
+// api: { pull(pr) -> { state, merged, headSha, baseRef }, checkRuns(sha), statuses(sha),
+// trunkRuns(branch) }; any of them may throw. sha: the head this wait is for; while the PR
+// shows another head (GitHub not caught up with the push yet) nothing is judged, and after
+// movedGraceMs it is `moved`.
 export async function waitFor({ pr, sha, since, api, sleep, now, intervalMs, timeoutMs, movedGraceMs, maxErrors = 5, log = () => {} }) {
   const start = now();
   let errors = 0;
@@ -71,7 +101,14 @@ export async function waitFor({ pr, sha, since, api, sleep, now, intervalMs, tim
       } else {
         mismatchSince = null;
         const result = classify({ checkRuns: await api.checkRuns(pull.headSha), statuses: await api.statuses(pull.headSha), since });
-        if (result.outcome !== 'pending') return { ...result, pr, sha: pull.headSha };
+        if (result.outcome === 'green') return { ...result, pr, sha: pull.headSha };
+        if (result.outcome === 'red') {
+          // `pr-gates` and a commit status never run the code, so the trunk cannot break them.
+          const ranCode = result.failed.some((f) => f.kind === 'check' && f.name !== 'pr-gates');
+          if (!ranCode) return { ...result, pr, sha: pull.headSha };
+          const trunk = await readTrunk({ api, branch: pull.baseRef, sleep, now, deadline: start + timeoutMs, intervalMs, log });
+          return { ...result, pr, sha: pull.headSha, trunk };
+        }
         pending = result.pending;
         const report = `waiting for ${pending.join(', ')}`;
         if (report !== lastReport) log(report);
@@ -96,7 +133,7 @@ function gh(args) {
 const restApi = {
   pull(pr) {
     const p = JSON.parse(gh([`repos/{owner}/{repo}/pulls/${pr}`]));
-    return { state: p.state, merged: p.merged, headSha: p.head.sha };
+    return { state: p.state, merged: p.merged, headSha: p.head.sha, baseRef: p.base.ref };
   },
   checkRuns(sha) {
     const out = gh([
@@ -109,6 +146,14 @@ const restApi = {
   },
   statuses(sha) {
     return JSON.parse(gh([`repos/{owner}/{repo}/commits/${sha}/status`])).statuses;
+  },
+  trunkRuns(branch) {
+    const out = gh([
+      `repos/{owner}/{repo}/actions/workflows/ci.yml/runs?branch=${encodeURIComponent(branch)}&event=push&per_page=10`,
+      '--jq',
+      '.workflow_runs[] | {id, status, conclusion, html_url}',
+    ]);
+    return out.split('\n').filter(Boolean).map((line) => JSON.parse(line));
   },
 };
 

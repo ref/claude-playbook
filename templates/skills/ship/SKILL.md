@@ -99,21 +99,12 @@ fixed like a failed check, and counts as a fix round.
 
 You are woken when it ends. Its last line is one JSON object; act on `outcome`:
 
-- **`red`**: before any fix, check the trunk:
-
-      gh api "repos/{owner}/{repo}/actions/workflows/ci.yml/runs?branch=<trunk>&event=push&per_page=10" --jq '[.workflow_runs[] | select(.conclusion != "cancelled")][0] | "\(.id) \(.status) \(.conclusion // "") \(.html_url)"'
-
-  (`null` printed or a jq error: no finished run exists; go on with the fix rounds below.)
-
-  Cancelled runs are skipped: the `concurrency` group cancels a trunk run when the next
-  merge lands. A status other than `completed` (`queued`, `in_progress`, `waiting`,
-  `pending`): wait for that run in the background (`gh run watch <id> --interval 30 >
-  /dev/null`, the Bash tool's `run_in_background`; never `sleep`), then run the query
-  again. `completed failure`: the trunk is
-  red, so call the human with `PR #<n> red because the trunk is red: <run url>` and stop;
-  no fix round is spent. Resumed after the trunk is green: `git merge origin/<trunk>`,
-  gate, push, wait again, still no fix round. `completed success`: the fix rounds below.
-  The open `master-red` issue is not the signal; it can outlive its red.
+- **`red`**: when a check that runs the code failed, the line carries `trunk`, the state of
+  the trunk's own latest run. `trunk.state` is `red`: call the human with `PR #<n> red
+  because the trunk is red: <trunk.url>` and stop; no fix round is spent. Resumed after the
+  trunk is green: `git merge origin/<trunk>`, gate, push, wait again, still no fix round.
+  `pending` (that run outlived the wait): start the wait again, no fix round spent.
+  Anything else: the fix rounds below.
 
   Each entry of `failed` has a `name`, a `kind`, a `description` (the conclusion) and a
   `url`. Save a failed check's log to a scratch file outside the repository

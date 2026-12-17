@@ -35,8 +35,8 @@ you may write freely. Two standing cases:
   (`node .agents/scripts/pr-wait/wait.mjs`); never a wildcard such as
   `node .agents/scripts/*`, which would also match `node .agents/scripts/../../anything`.
   The others are the `gh` commands the skills write to GitHub with (`gh pr create`,
-  `gh pr edit`, `gh pr comment`, `gh issue create`, `gh issue edit`, `gh issue comment`)
-  and `gh run watch`; `gh pr merge` stays out, and the guard refuses it anyway.
+  `gh pr edit`, `gh pr comment`, `gh issue create`, `gh issue edit`, `gh issue comment`);
+  `gh pr merge` stays out, and the guard refuses it anyway.
 - An occupied `core.hooksPath` (husky, lefthook) is never re-pointed: offer chaining
   (`sh .githooks/pre-push "$@" < /dev/stdin`) or moving the hook into their directory, and
   say plainly that until resolved nothing blocks a direct push locally.

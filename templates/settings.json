@@ -12,8 +12,7 @@
       "Bash(gh pr comment:*)",
       "Bash(gh issue create:*)",
       "Bash(gh issue edit:*)",
-      "Bash(gh issue comment:*)",
-      "Bash(gh run watch:*)"
+      "Bash(gh issue comment:*)"
     ]
   },
   "hooks": {
